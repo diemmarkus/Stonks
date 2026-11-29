@@ -35,9 +35,27 @@
   <link rel="manifest" href="site.webmanifest" />
   <link rel="preload" href="fonts/inter-tight.woff" as="font" type="font/woff" crossorigin />
   <link rel="preload" href="fonts/manrope.woff" as="font" type="font/woff" crossorigin />
-  <link rel="stylesheet" href="css/style.css?v=179" />
+  <link rel="stylesheet" href="css/style.css?v=180" />
   <!-- signed in last time? hide the sign-in button until the app knows (no flash of the start page) -->
   <script>try { if (localStorage.getItem("stonks-session-v1")) document.documentElement.classList.add("has-session"); } catch (e) {}</script>
+  <!-- start faster: open the connections and fetch the app's modules in parallel, not one after another -->
+  <link rel="preconnect" href="https://api.onvista.de" crossorigin />
+  <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
+  <link rel="dns-prefetch" href="https://firestore.googleapis.com" />
+  <link rel="dns-prefetch" href="https://api.coingecko.com" />
+  <link rel="modulepreload" href="js/firebase.js?v=180" />
+  <link rel="modulepreload" href="js/firebase-config.js?v=180" />
+  <link rel="modulepreload" href="js/legal.js?v=180" />
+  <link rel="modulepreload" href="js/crypto.js?v=180" />
+  <link rel="modulepreload" href="js/overview2.js?v=180" />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js" />
+  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth.js" />
+  <script>
+    // signed in last time: fetch the database module and the price lookup early too
+    if (document.documentElement.classList.contains("has-session")) for (const h of ["https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js", "js/onvista.js?v=180", "js/store.js?v=180"]) {
+      const l = document.createElement("link"); l.rel = "modulepreload"; l.href = h; document.head.appendChild(l);
+    }
+  </script>
 </head>
 <body>
   <div id="loadbar" class="loadbar" role="progressbar" aria-label="Loading prices" aria-hidden="true"></div>
@@ -215,6 +233,6 @@
 
   <div class="toast" id="toast" role="status" hidden></div>
 
-  <script type="module" src="js/app.js?v=179"></script>
+  <script type="module" src="js/app.js?v=180"></script>
 </body>
 </html>

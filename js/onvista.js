@@ -25,7 +25,14 @@ function pickQuote(obj) {
 
 const round = (n, d = 4) => Math.round(n * 10 ** d) / 10 ** d;
 
-export async function lookupIsin(isin, fetchOpts = {}) {
+// known: { kind, name } from an earlier lookup → straight to the snapshot (one request instead of two)
+export async function lookupIsin(isin, fetchOpts = {}, known = null) {
+  if (known?.kind) {
+    try {
+      const fast = await snapshotQuote(isin, known.kind, fetchOpts);
+      if (fast) return toQuote(isin, fast.q, fast.snap, known.kind, { name: known.name, symbol: fast.snap.instrument?.symbol, entityType: fast.snap.instrument?.entityType });
+    } catch {}
+  }
   const s = await fetch(`https://api.onvista.de/api/v1/instruments/search/facet?searchValue=${isin}`, fetchOpts);
   if (!s.ok) throw new Error(`onvista search HTTP ${s.status}`);
   const body = await s.json();
@@ -35,28 +42,40 @@ export async function lookupIsin(isin, fetchOpts = {}) {
   const byType = { STOCK: "stocks", FUND: "funds", ETF: "funds", BOND: "bonds", DERIVATIVE: "derivatives" };
   const first = byType[hit.entityType] || "stocks";
   const kinds = [first, ...["funds", "stocks", "derivatives", "bonds"].filter((k) => k !== first)];
-  let q = null, instrument = null, snapUsed = null;
+  let q = null, instrument = null, snapUsed = null, kindUsed = null;
   for (const kind of kinds) {
-    const r = await fetch(`https://api.onvista.de/api/v1/${kind}/ISIN:${isin}/snapshot`, fetchOpts);
-    if (!r.ok) continue;
-    const snap = await r.json();
-    q = pickQuote(snap);
-    instrument = snap.instrument || null;
-    snapUsed = snap;
+    const got = await snapshotQuote(isin, kind, fetchOpts);
+    if (!got) continue;
+    ({ q, snap: snapUsed } = got);
+    instrument = snapUsed.instrument || null;
+    kindUsed = kind;
     if (q) break;
   }
+  if (!q) return null;
+  return toQuote(isin, q, snapUsed, kindUsed, { name: hit.name || instrument?.name, symbol: hit.symbol || instrument?.symbol, entityType: hit.entityType || instrument?.entityType });
+}
+
+async function snapshotQuote(isin, kind, fetchOpts) {
+  const r = await fetch(`https://api.onvista.de/api/v1/${kind}/ISIN:${isin}/snapshot`, fetchOpts);
+  if (!r.ok) return null;
+  const snap = await r.json();
+  return { q: pickQuote(snap), snap };
+}
+
+function toQuote(isin, q, snapUsed, kind, info) {
   if (!q) return null;
   const price = q.last;
   const prevClose = q.previousLast ?? (q.performance != null ? price - q.performance : null);
   const change = q.performance ?? (prevClose != null ? price - prevClose : 0);
   const changePct = q.performancePct ?? (prevClose ? (change / prevClose) * 100 : 0);
   const venue = q.market?.name || "onvista";
-  const symbol = hit.symbol || instrument?.symbol;
+  const symbol = info.symbol;
   const tv = symbol && /xetra|tradegate|gettex/i.test(venue) ? `XETR:${symbol}` : "";
-  const entityType = hit.entityType || instrument?.entityType || "";
+  const entityType = info.entityType || "";
   return {
     isin,
-    name: hit.name || instrument?.name || isin,
+    kind, // where onvista keeps it (stocks / funds / derivatives / bonds): next time no search needed
+    name: info.name || isin,
     // ETCs/ETNs (e.g. physical gold) are certificates in onvista's DERIVATIVE category
     type: /DERIVATIVE|CERTIFICATE/.test(entityType) ? "certificate" : /FUND|ETF/.test(entityType) ? "etf" : "stock",
     tv,

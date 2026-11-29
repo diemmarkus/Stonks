@@ -20,6 +20,7 @@ const STORAGE = [
   ["stonks-movers-range", "remembers the period you picked for the top movers on the start page (1D, 1W, 1M, 6M, 1Y, 5Y or All)"],
   ["stonks-chart-style", "remembers if you picked Line or Candles for price charts on the You page (not set for the default Hybrid)"],
   ["stonks-theme", "remembers if you picked Light or Dark on the You page (not set when following your system)"],
+  ["stonks-app (Cache Storage, via the service worker)", "keeps stonks' own program files, fonts and icons on this device so the app starts faster; no personal data, no prices"],
   ["stonks-share (Cache Storage) and a service worker", "only when you share a file to the installed app: keeps the file on this device until stonks has read it, then deletes it; the file is read in this browser and never uploaded"],
   ["stonks-reloaded-…", "session only: makes sure a new app version is loaded once, not in a loop"],
 ];
