@@ -486,6 +486,14 @@ function renderHomeNow() {
 
 
 // The quote for an ISIN, from the exchange you picked for it (else the default: gettex first).
+// where onvista keeps this security, from the price lookup: charts then need no search / snapshot
+function ovKnown(isin) {
+  const q = isin && state.isin[isin];
+  if (!q?.ov?.id) return undefined;
+  const venue = state.venues[isin];
+  const notation = venue ? q.quotes?.find((x) => x.venue === venue)?.notation : q.ov.notation;
+  return venue && !notation ? undefined : { type: q.ov.type, id: q.ov.id, notation: notation || q.ov.notation };
+}
 function quoteFor(isin) {
   const q = state.isin[isin];
   if (!q) return null;
@@ -1680,7 +1688,7 @@ function portfolioChartPositions() {
   for (const r of rows) {
     const id = r.isin || r.symbol;
     if (!id) continue;
-    const p = byKey.get(id) || { id, currency: r.isin ? "EUR" : "USD", venue: r.isin ? state.venues[r.isin] : undefined, toEur: r.isin ? 1 : 1 / usd, lots: [] };
+    const p = byKey.get(id) || { id, currency: r.isin ? "EUR" : "USD", venue: r.isin ? state.venues[r.isin] : undefined, known: ovKnown(r.isin), toEur: r.isin ? 1 : 1 / usd, lots: [] };
     // sells: negative units at their average cost; cash: money paid (+) or received (−)
     p.lots.push({ qty: r.histUnits, buyEur: r.buyEur, date: r.buyDate || "", cash: r.sell ? -r.quantity * r.sellPrice : r.quantity * r.buyEur });
     byKey.set(id, p);
@@ -1754,7 +1762,7 @@ async function mountChart(host, id, currency, venue, hint, credit = true) {
   // the latest price we show above the chart is its last point (history lags behind it)
   const q = currency === "EUR" ? quoteFor(id) : null;
   const live = q?.price && q.time ? { price: q.price, t: Date.parse(q.time) } : null;
-  mountPriceChart(host, { id, currency, venue, hint, credit, live, trades: tradesOf(id), costSteps: costSteps(id) });
+  mountPriceChart(host, { id, currency, venue, hint, known: currency === "EUR" ? ovKnown(id) : undefined, credit, live, trades: tradesOf(id), costSteps: costSteps(id) });
 }
 // Your average buy price of one position over time, for the dashed line on its chart: a step per day
 // with trades ([{ date, avg }], avg null while you hold none). Follows the cost setting on the You
@@ -1858,7 +1866,7 @@ function ov2Ctx(rows, t, pos) {
       const { changesOver } = await import("./chart.js?v=183");
       return changesOver(list.map((p) => {
         const q = p.isin ? null : state.prices.get(p.key);
-        return { key: p.key, id: p.isin || p.key, currency: p.isin ? "EUR" : "USD", venue: p.isin ? state.venues[p.isin] : undefined, hint: p.isin ? undefined : { name: q?.name, price: q?.price } };
+        return { key: p.key, id: p.isin || p.key, currency: p.isin ? "EUR" : "USD", venue: p.isin ? state.venues[p.isin] : undefined, known: ovKnown(p.isin), hint: p.isin ? undefined : { name: q?.name, price: q?.price } };
       }), range);
     },
     // month by month (or quarter / year): price change per calendar period
@@ -1866,7 +1874,7 @@ function ov2Ctx(rows, t, pos) {
       const { periodChanges } = await import("./chart.js?v=183");
       return periodChanges(list.map((p) => {
         const q = p.isin ? null : state.prices.get(p.key);
-        return { key: p.key, id: p.isin || p.key, currency: p.isin ? "EUR" : "USD", venue: p.isin ? state.venues[p.isin] : undefined, hint: p.isin ? undefined : { name: q?.name, price: q?.price } };
+        return { key: p.key, id: p.isin || p.key, currency: p.isin ? "EUR" : "USD", venue: p.isin ? state.venues[p.isin] : undefined, known: ovKnown(p.isin), hint: p.isin ? undefined : { name: q?.name, price: q?.price } };
       }), opts);
     },
     // your first buy of any of these positions ("YYYY-MM-DD", "" when none is dated)

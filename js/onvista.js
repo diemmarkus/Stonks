@@ -2,6 +2,27 @@
 // Shared by the browser (instant prices for newly added ISINs) and scripts/update-prices.mjs.
 // onvista's API allows cross-origin requests, so the browser can call it directly.
 
+// onvista limits how many requests one connection may make in a burst (HTTP 429 "TOO_MANY_REQUESTS").
+// Every onvista request in the app goes through here: at most 4 at a time, and a 429 is retried
+// after a pause that grows (0.8 s, 1.6 s, 3.2 s, plus a little jitter) instead of failing at once.
+const OV_MAX = 4;
+let ovActive = 0;
+const ovWaiting = [];
+export async function ovFetch(url, opts = {}) {
+  if (ovActive >= OV_MAX) await new Promise((r) => ovWaiting.push(r));
+  ovActive++;
+  try {
+    for (let attempt = 0; ; attempt++) {
+      const r = await fetch(url, opts);
+      if (r.status !== 429 || attempt >= 3) return r;
+      await new Promise((ok) => setTimeout(ok, 800 * 2 ** attempt + Math.random() * 300));
+    }
+  } finally {
+    ovActive--;
+    ovWaiting.shift()?.();
+  }
+}
+
 function pickQuote(obj) {
   // Walk the snapshot and collect everything that looks like a EUR quote.
   const seen = new Set();
@@ -33,7 +54,7 @@ export async function lookupIsin(isin, fetchOpts = {}, known = null) {
       if (fast) return toQuote(isin, fast.q, fast.snap, known.kind, { name: known.name, symbol: fast.snap.instrument?.symbol, entityType: fast.snap.instrument?.entityType });
     } catch {}
   }
-  const s = await fetch(`https://api.onvista.de/api/v1/instruments/search/facet?searchValue=${isin}`, fetchOpts);
+  const s = await ovFetch(`https://api.onvista.de/api/v1/instruments/search/facet?searchValue=${isin}`, fetchOpts);
   if (!s.ok) throw new Error(`onvista search HTTP ${s.status}`);
   const body = await s.json();
   const hits = (body.facets || []).flatMap((f) => f.results || []);
@@ -56,7 +77,7 @@ export async function lookupIsin(isin, fetchOpts = {}, known = null) {
 }
 
 async function snapshotQuote(isin, kind, fetchOpts) {
-  const r = await fetch(`https://api.onvista.de/api/v1/${kind}/ISIN:${isin}/snapshot`, fetchOpts);
+  const r = await ovFetch(`https://api.onvista.de/api/v1/${kind}/ISIN:${isin}/snapshot`, fetchOpts);
   if (!r.ok) return null;
   const snap = await r.json();
   return { q: pickQuote(snap), snap };
@@ -75,6 +96,8 @@ function toQuote(isin, q, snapUsed, kind, info) {
   return {
     isin,
     kind, // where onvista keeps it (stocks / funds / derivatives / bonds): next time no search needed
+    // for charts: instrument + default exchange, so a chart needs no search / snapshot of its own
+    ov: snapUsed?.instrument?.entityValue ? { type: snapUsed.instrument.entityType, id: snapUsed.instrument.entityValue, notation: q.market?.idNotation || null } : null,
     name: info.name || isin,
     // ETCs/ETNs (e.g. physical gold) are certificates in onvista's DERIVATIVE category
     type: /DERIVATIVE|CERTIFICATE/.test(entityType) ? "certificate" : /FUND|ETF/.test(entityType) ? "etf" : "stock",
@@ -112,7 +135,7 @@ function venueQuotes(snap) {
 
 // Search by name, ticker or WKN → [{ isin, name, type, symbol }] (stocks, ETFs/funds, certificates).
 export async function searchInstruments(text, fetchOpts = {}) {
-  const r = await fetch(`https://api.onvista.de/api/v1/instruments/search/facet?searchValue=${encodeURIComponent(text)}`, fetchOpts);
+  const r = await ovFetch(`https://api.onvista.de/api/v1/instruments/search/facet?searchValue=${encodeURIComponent(text)}`, fetchOpts);
   if (!r.ok) throw new Error(`onvista search HTTP ${r.status}`);
   const body = await r.json();
   const out = [];

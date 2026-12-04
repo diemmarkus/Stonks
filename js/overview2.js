@@ -13,6 +13,11 @@ const MAP_RANGES = ["1D", "1W", "1M", "6M", "1Y", "5Y", "All"];
 const MAP_SAT = { "1D": 3, "1W": 6, "1M": 10, "6M": 20, "1Y": 30, "5Y": 60, "All": 100 };
 const SHORT_TYPE = { etf: "ETFs", certificate: "Certs", stock: "Stocks", crypto: "Crypto" };
 const monthCache = new Map(); // range + positions → Promise<{ periods, byKey }>
+// A load that came back with gaps (e.g. onvista said "too many requests") is tried again at the next
+// draw after 30 s, instead of staying empty for the whole visit.
+const gapsAt = new Map(); // cache key → when the gappy result arrived
+const noteGaps = (key, gaps) => { if (gaps) gapsAt.set(key, Date.now()); else gapsAt.delete(key); };
+const retryDue = (key) => gapsAt.has(key) && Date.now() - gapsAt.get(key) > 30000 && (gapsAt.set(key, Infinity), true);
 // month by month: range → periods (5Y in quarters so cells stay tappable on a phone). The shorter
 // ranges of the rest of the app (1D … 1M) have no months to show. All starts at your first buy:
 // months up to 2 years, quarters up to ~6 years, years beyond.
@@ -293,7 +298,8 @@ export function renderOverview2(body, ctx) {
     changes = null;
     if (mapRange === "1D" || !mapChanges) return;
     const range = mapRange, key = `${range}|${mapAll.map((p) => p.key).join(",")}`;
-    if (!changeCache.has(key)) changeCache.set(key, mapChanges(mapAll, range).catch(() => new Map()));
+    if (!changeCache.has(key) || retryDue(key)) changeCache.set(key, mapChanges(mapAll, range).catch(() => new Map())
+      .then((m) => { noteGaps(key, mapAll.some((p) => m.get(p.key) == null)); return m; }));
     changeCache.get(key).then((m) => { if (range === mapRange && host.isConnected) { changes = m; layout(); } });
   };
   // Month by month: positions down, periods across (months; quarters for 5Y, years for 10Y), each
@@ -350,7 +356,8 @@ export function renderOverview2(body, ctx) {
       data = null; draw();
       const range = hmRange, my = ++token;
       const key = `${range}|${mapAll.map((p) => p.key).join(",")}`;
-      if (!monthCache.has(key)) monthCache.set(key, monthChanges(mapAll, hmSpec()).catch(() => null));
+      if (!monthCache.has(key) || retryDue(key)) monthCache.set(key, monthChanges(mapAll, hmSpec()).catch(() => null)
+        .then((d) => { noteGaps(key, !d || [...d.byKey.values()].some((v) => v.every((x) => x == null))); return d; }));
       monthCache.get(key).then((d) => { if (d && my === token && grid.isConnected) { data = d; draw(); } });
     };
     load();

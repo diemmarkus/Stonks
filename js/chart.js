@@ -2,6 +2,7 @@
 // drawn as an SVG area chart with range buttons and a touch/mouse crosshair.
 // Both APIs allow browser requests, so no third-party widget, logo or consent prompt is needed.
 import { CRYPTO, isCryptoCode } from "./crypto.js?v=183";
+import { ovFetch } from "./onvista.js?v=183";
 
 const OV = "https://api.onvista.de/api/v1";
 const RANGES = {
@@ -37,8 +38,12 @@ const sourceCache = new Map();
 // `hint` ({ name, price }) is used for US tickers: onvista's search can't be trusted with a bare
 // ticker ("V" finds Nvidia, "NVDA" a Nvidia bond), so we search by name and keep only a listing
 // whose current US price matches the one we already show.
-function resolve(id, currency, venue, hint) {
+// known: { type, id, notation } from the app's price lookup → no search / snapshot requests at all
+function resolve(id, currency, venue, hint, known) {
   const key = `${id}|${currency}|${venue || ""}`;
+  if (!sourceCache.has(key) && known?.id && known.type && currency === "EUR") {
+    sourceCache.set(key, Promise.resolve({ kind: "onvista", type: known.type, id: known.id, notation: known.notation, currency: "EUR", credit: "onvista" }));
+  }
   if (!sourceCache.has(key)) {
     const run = hint?.name && !isIsin(id) && !isCryptoCode(id) ? resolveTicker(id, hint) : resolveUncached(id, currency, venue);
     sourceCache.set(key, run.catch((e) => { sourceCache.delete(key); throw e; }));
@@ -51,14 +56,14 @@ const SNAP_PATH = { STOCK: "stocks", FUND: "funds", ETF: "funds" };
 
 async function resolveTicker(id, { name, price }) {
   const search = async (q) => {
-    const r = await fetch(`${OV}/instruments/search/facet?searchValue=${encodeURIComponent(q)}`);
+    const r = await ovFetch(`${OV}/instruments/search/facet?searchValue=${encodeURIComponent(q)}`);
     return r.ok ? ((await r.json()).facets || []).flatMap((f) => f.results || []) : [];
   };
   const [byName, byTicker] = await Promise.all([search(name), search(id)]);
   const seen = new Set();
   const candidates = [...byName, ...byTicker].filter((h) => SNAP_PATH[h.entityType] && h.isin && !/\(CDR\)/.test(h.name || "") && !seen.has(h.isin) && seen.add(h.isin));
   for (const h of candidates.slice(0, 6)) {
-    const r = await fetch(`${OV}/${SNAP_PATH[h.entityType]}/ISIN:${h.isin}/snapshot`);
+    const r = await ovFetch(`${OV}/${SNAP_PATH[h.entityType]}/ISIN:${h.isin}/snapshot`);
     if (!r.ok) continue;
     const snap = await r.json();
     const inst = snap.instrument;
@@ -72,7 +77,7 @@ async function resolveTicker(id, { name, price }) {
 
 async function resolveUncached(id, currency, venue) {
   if (isCryptoCode(id)) return { kind: "crypto", cg: CRYPTO[id].cg, currency: "EUR", credit: "CoinGecko" };
-  const s = await fetch(`${OV}/instruments/search/facet?searchValue=${encodeURIComponent(id)}`);
+  const s = await ovFetch(`${OV}/instruments/search/facet?searchValue=${encodeURIComponent(id)}`);
   const hits = s.ok ? ((await s.json()).facets || []).flatMap((f) => f.results || []) : [];
   // A ticker like "NVDA" also matches bonds, indices and leveraged products named after it:
   // only shares and funds count, the company's own share first.
@@ -85,7 +90,7 @@ async function resolveUncached(id, currency, venue) {
   const first = byType[hit.entityType] || "stocks";
   const isinOrId = hit.isin ? `ISIN:${hit.isin}` : `ISIN:${id}`;
   for (const k of [first, ...["funds", "stocks", "derivatives", "bonds"].filter((x) => x !== first)]) {
-    const r = await fetch(`${OV}/${k}/${isinOrId}/snapshot`);
+    const r = await ovFetch(`${OV}/${k}/${isinOrId}/snapshot`);
     if (!r.ok) continue;
     const snap = await r.json();
     const inst = snap.instrument;
@@ -120,7 +125,7 @@ async function history(src, range) {
     const p = new URLSearchParams({ chartType: "PRICE", interval: R.ov, startDate: startDate(R.back), endDate: iso(new Date(Date.now() + 864e5)), withEarnings: "false" });
     if (src.notation) p.set("idNotation", src.notation);
     if (R.res) p.set("resolution", R.res);
-    const r = await fetch(`${OV}/instruments/${src.type}/${src.id}/simple_chart_history?${p}`);
+    const r = await ovFetch(`${OV}/instruments/${src.type}/${src.id}/simple_chart_history?${p}`);
     if (!r.ok) throw new Error(`onvista HTTP ${r.status}`);
     const d = await r.json();
     // keep timestamps and prices from the same pair of arrays (tick ↔ datetimeTick, last ↔ datetimeLast)
@@ -539,10 +544,10 @@ function withLive(pts, live, range, key = "v") {
   return [...pts, { t: live.t, [key]: live.value ?? live.price, v: live.value ?? live.price }];
 }
 
-export function mountPriceChart(host, { id, currency = "EUR", venue, hint, credit = true, live = null, trades = [], costSteps = [] }) {
+export function mountPriceChart(host, { id, currency = "EUR", venue, hint, known, credit = true, live = null, trades = [], costSteps = [] }) {
   const ranges = Object.keys(RANGES).filter((r) => !isCryptoCode(id) || RANGES[r].cg);
   mountRanged(host, ranges, async (range) => {
-    const src = await resolve(id, currency, venue, hint);
+    const src = await resolve(id, currency, venue, hint, known);
     const pts = withLive(await history(src, range), live, range);
     return { pts, currency: src.currency || currency, credit: credit ? `Price data: ${src.credit}${venue ? ` · ${venue}` : ""}` : "", opts: { candles: true, trades, costSteps } };
   });
@@ -558,10 +563,10 @@ export function mountPortfolioChart(host, { positions, vsInvested = true, trades
     const loaded = await Promise.allSettled(positions.map(async (p) => {
       if (isCryptoCode(p.id) && !RANGES[range].cg) {
         // CoinGecko's free history covers one year: use the 1Y series and keep its first price before that
-        const src = await resolve(p.id, p.currency, p.venue);
+        const src = await resolve(p.id, p.currency, p.venue, undefined, p.known);
         return { p, pts: await history(src, "1Y") };
       }
-      const src = await resolve(p.id, p.currency, p.venue);
+      const src = await resolve(p.id, p.currency, p.venue, undefined, p.known);
       return { p, pts: await history(src, range) };
     }));
     const series = loaded.filter((r) => r.status === "fulfilled" && r.value.pts.length).map((r) => r.value);
@@ -622,7 +627,7 @@ export function mountPortfolioChart(host, { positions, vsInvested = true, trades
 // positions: as for the portfolio chart, with lots: [{ qty, buyEur, date, cash }] (cash: + paid / − received)
 export async function portfolioYears(positions) {
   const loaded = await Promise.allSettled(positions.map(async (p) => {
-    const src = await resolve(p.id, p.currency, p.venue);
+    const src = await resolve(p.id, p.currency, p.venue, undefined, p.known);
     return { p, pts: await history(src, isCryptoCode(p.id) ? "1Y" : "All") };
   }));
   const series = loaded.filter((r) => r.status === "fulfilled" && r.value.pts.length).map((r) => r.value);
@@ -662,7 +667,7 @@ export async function changesOver(items, range) {
   await Promise.all(items.map(async (it) => {
     try {
       if (isCryptoCode(it.id) && !RANGES[range]?.cg) { out.set(it.key, null); return; }
-      const src = await resolve(it.id, it.currency, it.venue, it.hint);
+      const src = await resolve(it.id, it.currency, it.venue, it.hint, it.known);
       const pts = await history(src, range);
       out.set(it.key, pts.length >= 2 ? (pts[pts.length - 1].v / pts[0].v - 1) * 100 : null);
     } catch { out.set(it.key, null); }
@@ -687,7 +692,7 @@ export async function periodChanges(items, { count = 12, step = 1 } = {}) {
   const byKey = new Map();
   await Promise.all(items.map(async (it) => {
     try {
-      const src = await resolve(it.id, it.currency, it.venue, it.hint);
+      const src = await resolve(it.id, it.currency, it.venue, it.hint, it.known);
       // CoinGecko's free plan stops at a year: older periods stay empty
       const pts = await history(src, isCryptoCode(it.id) ? "1Y" : range);
       const close = (t) => {

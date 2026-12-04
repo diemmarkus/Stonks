@@ -62,7 +62,15 @@ const OV = "https://api.onvista.de/api/v1";
 const US_HOME = /nasdaq|nyse|new york|amex|arca|cboe|bats/i;
 const SNAP_PATH = { STOCK: "stocks", FUND: "funds", ETF: "funds" };
 const RANGES = { "1W": { days: 7 }, "1M": { months: 1 }, "6M": { months: 6 }, "1Y": { years: 1 }, "5Y": { years: 5 } };
-const getJson = async (url) => { const r = await fetch(url); if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.json(); };
+// onvista answers bursts with 429 "TOO_MANY_REQUESTS" (GitHub's runners share IPs): wait and retry
+const getJson = async (url) => {
+  for (let attempt = 0; ; attempt++) {
+    const r = await fetch(url);
+    if (r.status === 429 && attempt < 4) { await new Promise((ok) => setTimeout(ok, 1500 * 2 ** attempt)); continue; }
+    if (!r.ok) throw new Error(`HTTP ${r.status}`);
+    return r.json();
+  }
+};
 
 async function ovSource(symbol, name, price) {
   const search = async (q) => ((await getJson(`${OV}/instruments/search/facet?searchValue=${encodeURIComponent(q)}`)).facets || []).flatMap((f) => f.results || []);
