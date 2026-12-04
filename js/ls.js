@@ -2,7 +2,7 @@
 // or doesn't answer, prices and charts come from L&S instead. L&S doesn't allow browser requests,
 // so they go through stonks' own relay (worker/ls-proxy.js, address in proxy-config.js). EUR prices
 // from the L&S exchange, which trades like gettex (early morning to late evening).
-import { LS_PROXY } from "./proxy-config.js?v=192";
+import { LS_PROXY } from "./proxy-config.js?v=193";
 
 export const lsAvailable = () => Boolean(LS_PROXY);
 const IDS_KEY = "stonks-ls-ids-v1"; // ISIN → L&S instrument id, so the search runs once per security
