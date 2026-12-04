@@ -30,6 +30,13 @@ jobs:
           ID=$(printf '%s' "$CLOUDFLARE_ACCOUNT_ID" | grep -oE '[0-9a-f]{32}' | head -1)
           if [ -z "$ID" ]; then echo "CLOUDFLARE_ACCOUNT_ID doesn't contain a 32-character account ID"; exit 1; fi
           export CLOUDFLARE_ACCOUNT_ID="$ID"
+          # a workers.dev address is needed once per account: register "diemmarkus" if there's none yet
+          API=https://api.cloudflare.com/client/v4/accounts/$ID/workers/subdomain
+          AUTH="Authorization: Bearer $CLOUDFLARE_API_TOKEN"
+          SUB=$(curl -s -H "$AUTH" "$API" | jq -r '.result.subdomain // empty')
+          if [ -z "$SUB" ]; then
+            curl -s -X PUT -H "$AUTH" -H "Content-Type: application/json" --data '{"subdomain":"diemmarkus"}' "$API" | jq -c '{success, errors}'
+          else echo "workers.dev subdomain: $SUB"; fi
           npx --yes wrangler@3 deploy worker/ls-proxy.js --name stonks-relay --compatibility-date 2026-12-01 2>&1 | tee out.txt
           URL=$(grep -o 'https://[a-z0-9.-]*\.workers\.dev' out.txt | head -1)
           echo "url=$URL" >> "$GITHUB_OUTPUT"
