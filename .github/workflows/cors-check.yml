@@ -1,0 +1,13 @@
+name: probe
+on: { push: { paths: [".github/workflows/cors-check.yml"] } }
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          set +e
+          R=https://stonks-relay.diemmarkus.workers.dev/ls
+          sleep 30
+          for u in "$R/.lstc/instrument/search/main?q=US83304A1060&localeId=2" "$R/instrument/chart/dataForInstrument?instrumentId=358272&marketId=1&quotetype=mid&series=intraday,history&type=mini&localeId=2" "$R/../etc"; do
+            echo "== $u"; curl -s -D /tmp/h -o /tmp/o -H "Origin: https://diemmarkus.github.io" "$u"; head -1 /tmp/h; grep -i "access-control-allow-origin\|cf-cache\|age:" /tmp/h; head -c 220 /tmp/o; echo
+          done
