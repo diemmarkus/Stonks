@@ -145,7 +145,7 @@ in big totals (`€28,413.15`).
   `js/vendor/pdfjs`. On Android the installed app is a share target: sharing a PDF to "Stonks" opens
   the same list (via `sw.js`, which caches nothing else). Trades already in stonks are greyed out.
 - **Error states**: when something fails to load (e.g. a chart's price history), show the sad money
-  bag (`img/bag-sad.svg`, 56 px, gently swaying; still with reduced motion) above a short `--ink-3` line.
+  bag (`img/bag-sad.svg`, 96 px, gently swaying; still with reduced motion) above a short `--ink-3` line.
   Empty states ("No history for this range") stay plain text.
 - **Toasts** float above the tab bar; actions (Undo) are underlined text.
 - **Add / edit sheet**: title left in Manrope, Save and ✕ right, no divider; the "Bought [10] for
