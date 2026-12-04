@@ -1,8 +1,8 @@
 // Our own price chart: history from onvista (stocks, ETFs, certificates) or CoinGecko (crypto),
 // drawn as an SVG area chart with range buttons and a touch/mouse crosshair.
 // Both APIs allow browser requests, so no third-party widget, logo or consent prompt is needed.
-import { CRYPTO, isCryptoCode } from "./crypto.js?v=183";
-import { ovFetch } from "./onvista.js?v=183";
+import { CRYPTO, isCryptoCode } from "./crypto.js?v=184";
+import { ovFetch } from "./onvista.js?v=184";
 
 const OV = "https://api.onvista.de/api/v1";
 const RANGES = {

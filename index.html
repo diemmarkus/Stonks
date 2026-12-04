@@ -35,7 +35,7 @@
   <link rel="manifest" href="site.webmanifest" />
   <link rel="preload" href="fonts/inter-tight.woff" as="font" type="font/woff" crossorigin />
   <link rel="preload" href="fonts/manrope.woff" as="font" type="font/woff" crossorigin />
-  <link rel="stylesheet" href="css/style.css?v=183" />
+  <link rel="stylesheet" href="css/style.css?v=184" />
   <!-- signed in last time? hide the sign-in button until the app knows (no flash of the start page) -->
   <script>try { if (localStorage.getItem("stonks-session-v1")) document.documentElement.classList.add("has-session"); } catch (e) {}</script>
   <!-- start faster: open the connections and fetch the app's modules in parallel, not one after another -->
@@ -43,16 +43,16 @@
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
   <link rel="dns-prefetch" href="https://firestore.googleapis.com" />
   <link rel="dns-prefetch" href="https://api.coingecko.com" />
-  <link rel="modulepreload" href="js/firebase.js?v=183" />
-  <link rel="modulepreload" href="js/firebase-config.js?v=183" />
-  <link rel="modulepreload" href="js/legal.js?v=183" />
-  <link rel="modulepreload" href="js/crypto.js?v=183" />
-  <link rel="modulepreload" href="js/overview2.js?v=183" />
+  <link rel="modulepreload" href="js/firebase.js?v=184" />
+  <link rel="modulepreload" href="js/firebase-config.js?v=184" />
+  <link rel="modulepreload" href="js/legal.js?v=184" />
+  <link rel="modulepreload" href="js/crypto.js?v=184" />
+  <link rel="modulepreload" href="js/overview2.js?v=184" />
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js" />
   <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth.js" />
   <script>
     // signed in last time: fetch the database module and the price lookup early too
-    if (document.documentElement.classList.contains("has-session")) for (const h of ["https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js", "js/onvista.js?v=183", "js/store.js?v=183"]) {
+    if (document.documentElement.classList.contains("has-session")) for (const h of ["https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js", "js/onvista.js?v=184", "js/store.js?v=184"]) {
       const l = document.createElement("link"); l.rel = "modulepreload"; l.href = h; document.head.appendChild(l);
     }
   </script>
@@ -233,6 +233,6 @@
 
   <div class="toast" id="toast" role="status" hidden></div>
 
-  <script type="module" src="js/app.js?v=183"></script>
+  <script type="module" src="js/app.js?v=184"></script>
 </body>
 </html>
