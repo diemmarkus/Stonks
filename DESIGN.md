@@ -177,7 +177,7 @@ month empty for everything but crypto. So:
   map, month by month) pass `{ background: true }`.
 - **Look it up once**: the price lookup remembers where onvista keeps a security (`kind`, `ov`);
   charts and cards reuse it (`known`) instead of searching again. Only the history is fetched.
-- **Keep what doesn't change**: finished months' prices live on the device (`stonks-month-ends-v1`);
+- **Keep what doesn't change**: finished months' prices live on the device (`stonks-month-ends-v2`);
   only the running month is loaded. Prefer this over re-fetching for anything historical.
 - **Show the last copy**: chart history is kept on the device (`stonks-history`, minutes for
   intraday ranges, 6 h for daily ones); when onvista is busy or offline, the stored copy is shown.
@@ -189,8 +189,10 @@ month empty for everything but crypto. So:
   from gettex by a few cents. onvista is used for search and as a fallback only: since Dec 2026 it
   refuses unsigned price and history requests, and we don't work around that.
 - **Intraday detail**: L&S only gives today's minutes. The relay saves each requested instrument's
-  day at 15-minute steps every weekday evening (kept 40 days), so 1W/1M show more than daily
-  closes; days before collection started fall back to the daily close.
+  day at 15-minute steps every weekday evening (kept 40 days). 1W switches to those steps once every
+  day of the week is collected; until then, and for 1M and longer, daily closes.
+- **One step per chart**: charts space points evenly (nights and weekends don't become gaps), so a
+  chart never mixes minutes with daily closes; otherwise today's minutes squeeze out the rest.
 - **New source or endpoint**: same rules (queue, retry, cache), and list it on the privacy page.
 
 ## Time ranges

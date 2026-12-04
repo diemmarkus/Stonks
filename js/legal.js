@@ -17,7 +17,7 @@ const STORAGE = [
   ["stonks-session-v1", "your holdings, position names and settings from your last visit, shown right away while fresh data loads; removed when you sign out"],
   ["stonks-history (Cache Storage)", "price history of the charts you've opened (a few minutes for short ranges, 6 hours for daily ones), so they open without loading them again; removed when you sign out"],
   ["stonks-ls-ids-v1", "which Lang & Schwarz number belongs to each of your ISINs, so prices load without a search first; removed when you sign out"],
-  ["stonks-month-ends-v1", "month-end prices of your positions, so Month by month only loads the current month; removed when you sign out"],
+  ["stonks-month-ends-v2", "month-end prices of your positions, so Month by month only loads the current month; removed when you sign out"],
   ["stonks-prices-v1", "the last known prices of your positions, shown right away while fresh prices load; removed when you sign out"],
   [CHARTS_KEY, "remembers the chart range you picked last (1D, 1W, …)"],
   ["stonks-movers-range", "remembers the period you picked for the top movers on the start page (1D, 1W, 1M, 6M, 1Y, 5Y or All)"],

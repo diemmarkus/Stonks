@@ -1,9 +1,9 @@
 // Our own price chart: history from onvista (stocks, ETFs, certificates) or CoinGecko (crypto),
 // drawn as an SVG area chart with range buttons and a touch/mouse crosshair.
 // Both APIs allow browser requests, so no third-party widget, logo or consent prompt is needed.
-import { CRYPTO, isCryptoCode } from "./crypto.js?v=195";
-import { ovFetch } from "./onvista.js?v=195";
-import { lsAvailable, lsRange } from "./ls.js?v=195";
+import { CRYPTO, isCryptoCode } from "./crypto.js?v=196";
+import { ovFetch } from "./onvista.js?v=196";
+import { lsAvailable, lsRange } from "./ls.js?v=196";
 
 const OV = "https://api.onvista.de/api/v1";
 const RANGES = {
@@ -136,7 +136,7 @@ async function writeStored(key, pts) {
   try { if (typeof caches !== "undefined" && pts.length) await (await caches.open(HIST_STORE)).put(storeUrl(key), new Response(JSON.stringify({ at: Date.now(), pts }), { headers: { "content-type": "application/json" } })); } catch {}
 }
 function history(src, range, background = false) {
-  const key = `${src.kind}|${src.id || src.cg || src.isin}|${src.notation || ""}|${range}`;
+  const key = `${src.kind === "ls" ? "ls2" : src.kind}|${src.id || src.cg || src.isin}|${src.notation || ""}|${range}`;
   if (histCache.has(key)) return Promise.resolve(histCache.get(key));
   if (!histPending.has(key)) {
     histPending.set(key, (async () => {
@@ -728,9 +728,10 @@ export async function changesOver(items, range) {
 // Month-end prices on this device: a finished month never changes, so once known it's never
 // fetched again; only the running month needs a price (the live quote, or the history's last).
 // { "id|venue": { "YYYY-MM": price | null } } — null: the security didn't trade yet back then.
-const MONTH_ENDS_KEY = "stonks-month-ends-v1";
+const MONTH_ENDS_KEY = "stonks-month-ends-v2";
 let monthEnds = null;
-const loadEnds = () => { if (!monthEnds) { try { monthEnds = JSON.parse(localStorage.getItem(MONTH_ENDS_KEY) || "{}"); } catch { monthEnds = {}; } } return monthEnds; };
+const loadEnds = () => { if (!monthEnds) { try { localStorage.removeItem("stonks-month-ends-v1"); // v1 could hold one security's prices for all (fixed 4 Dec 2026)
+ monthEnds = JSON.parse(localStorage.getItem(MONTH_ENDS_KEY) || "{}"); } catch { monthEnds = {}; } } return monthEnds; };
 const saveEnds = () => { try { localStorage.setItem(MONTH_ENDS_KEY, JSON.stringify(monthEnds)); } catch {} };
 
 // Month by month (or quarter / year): each position's price change per calendar period.
