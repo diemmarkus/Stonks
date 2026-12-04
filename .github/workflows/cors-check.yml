@@ -4,20 +4,9 @@ jobs:
   p:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22 }
       - run: |
-          sed -i 's/    } catch { byKey.set(it.key, periods.map(() => null)); }/    } catch (e) { console.log("ERR", it.id, e.message, e.stack.split("\\n")[1]); byKey.set(it.key, periods.map(() => null)); }/' js/chart.js
-          grep -n 'console.log("ERR"' js/chart.js
-          cat > t.mjs <<'JS'
-          const { periodChanges } = await import("./js/chart.js");
-          const ids = ["IE00BK5BQT80","US83304A1060"];
-          for (const step of [1]) {
-            const t0 = Date.now();
-            const r = await periodChanges(ids.map((id) => ({ key: id, id, currency: "EUR" })), { count: step === 1 ? 12 : 20, step });
-            console.log("step", step, "ms", Date.now() - t0, r.periods.map(p=>p.from).join(","));
-            for (const [k, v] of r.byKey) console.log(k, v.map((x) => x == null ? "·" : x.toFixed(1)).join(" "));
-          }
-          JS
-          node t.mjs
+          OV=https://api.onvista.de/api/v1
+          for u in "$OV/instruments/search/facet?searchValue=IE00BK5BQT80" "$OV/funds/ISIN:IE00BK5BQT80/snapshot" "$OV/stocks/ISIN:US83304A1060/snapshot"; do
+            echo "== $u"; curl -s -o /tmp/o -w "%{http_code} %{size_download}\n" "$u"; head -c 200 /tmp/o; echo
+            curl -s -o /tmp/o -w "with UA: %{http_code}\n" -H "User-Agent: Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)" -H "Origin: https://diemmarkus.github.io" "$u"
+          done
