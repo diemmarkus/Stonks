@@ -1,0 +1,33 @@
+name: probe
+on: { push: { paths: [".github/workflows/cors-check.yml"] } }
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          set +e
+          UA="Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+          OV=https://api.onvista.de/api/v1
+          S="$OV/instruments/search/facet?searchValue=IE00BK5BQT80"
+          N="$OV/funds/ISIN:IE00BK5BQT80/snapshot"
+          hit() { curl -s -o /tmp/o -D /tmp/h -w "%{http_code}" "$@"; }
+          echo "--- full response headers of a refused request"
+          hit "$S"; echo; cat /tmp/h; head -c 200 /tmp/o; echo
+          echo "--- header variants (search / snapshot)"
+          echo "no headers:        $(hit "$S") / $(hit "$N")"
+          echo "UA:                $(hit -A "$UA" "$S") / $(hit -A "$UA" "$N")"
+          echo "UA+Origin+Referer: $(hit -A "$UA" -H 'Origin: https://www.onvista.de' -H 'Referer: https://www.onvista.de/' "$S") / $(hit -A "$UA" -H 'Origin: https://www.onvista.de' -H 'Referer: https://www.onvista.de/' "$N")"
+          echo "UA+Accept+Lang:    $(hit -A "$UA" -H 'Accept: application/json, text/plain, */*' -H 'Accept-Language: de-DE,de;q=0.9' "$S") / $(hit -A "$UA" -H 'Accept: application/json' -H 'Accept-Language: de-DE' "$N")"
+          echo "--- onvista website itself"
+          echo "www.onvista.de: $(hit -A "$UA" https://www.onvista.de/)"; grep -i "server\|set-cookie\|cf-\|akamai\|x-cache\|retry" /tmp/h | head -8
+          grep -oE 'https://[a-z0-9.-]*onvista[a-z0-9.-]*/api[^"'"'"' ]{0,60}' /tmp/o | sort -u | head -10
+          echo "--- with the website's cookies"
+          curl -s -c /tmp/jar -A "$UA" https://www.onvista.de/etf/Vanguard-FTSE-All-World-UCITS-ETF-USD-Acc-ETF-IE00BK5BQT80 -o /tmp/page -w "page %{http_code}\n"
+          echo "cookies: $(cut -f6 /tmp/jar | grep -v '^#' | tr '\n' ' ')"
+          echo "search w/ cookies: $(hit -b /tmp/jar -A "$UA" -H 'Referer: https://www.onvista.de/' "$S") snapshot: $(hit -b /tmp/jar -A "$UA" -H 'Referer: https://www.onvista.de/' "$N")"
+          grep -oE 'api\.onvista\.de/api/v[0-9]+/[a-zA-Z_/:.-]{0,60}' /tmp/page | sort -u | head -10
+          grep -oE '"(snapshot|quote)[^"]{0,30}' /tmp/page | head -3
+          echo "--- other hosts / versions"
+          for u in "https://api.onvista.de/api/v1/funds/ISIN:IE00BK5BQT80/snapshot" "https://api.onvista.de/api/v2/funds/ISIN:IE00BK5BQT80/snapshot" "https://www.onvista.de/api/v1/funds/ISIN:IE00BK5BQT80/snapshot"; do echo "$u -> $(hit -A "$UA" "$u") $(head -c 80 /tmp/o)"; done
+          echo "--- does it recover? 5 searches 10 s apart"
+          for i in 1 2 3 4 5; do echo "$(date +%T) $(hit -A "$UA" "$S")"; sleep 10; done
