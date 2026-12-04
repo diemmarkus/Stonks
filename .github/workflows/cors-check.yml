@@ -4,6 +4,18 @@ jobs:
   p:
     runs-on: ubuntu-latest
     steps:
-      - env: { K: "${{ secrets.FINNHUB_API_KEY }}" }
-        run: |
-          for s in AAPL NVDA SNAP MO; do echo "== $s"; curl -s "https://finnhub.io/api/v1/stock/recommendation?symbol=$s&token=$K" | jq -c '[length, (map(.period)|join(" "))]'; done
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: |
+          cat > t.mjs <<'JS'
+          const { periodChanges } = await import("./js/chart.js");
+          const ids = ["IE00BK5BQT80","US83304A1060","US67066G1040","DE000A0S9GB0","US0378331005","LU0908500753","IE00B4ND3602","XFC000A2YY6Q","US0846707026","DE0007164600","US5949181045","IE00B5BMR087"];
+          for (const step of [1, 3]) {
+            const t0 = Date.now();
+            const r = await periodChanges(ids.map((id) => ({ key: id, id, currency: "EUR" })), { count: step === 1 ? 12 : 20, step });
+            console.log("step", step, "ms", Date.now() - t0, r.periods.map(p=>p.from).join(","));
+            for (const [k, v] of r.byKey) console.log(k, v.map((x) => x == null ? "·" : x.toFixed(1)).join(" "));
+          }
+          JS
+          node t.mjs
