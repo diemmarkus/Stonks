@@ -8,23 +8,23 @@ jobs:
           set +e
           UA="Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
           OV=https://api.onvista.de/api/v1
-          hit() { curl -s -o /tmp/o -D /tmp/h -w "%{http_code}" -A "$UA" "$@"; }
-          echo "--- full refusal body"; hit "$OV/funds/ISIN:IE00BK5BQT80/snapshot"; echo; cat /tmp/o; echo
-          echo "--- which endpoints refuse"
-          for u in "instruments/search/facet?searchValue=IE00BK5BQT80" "funds/ISIN:IE00BK5BQT80/snapshot" "stocks/ISIN:US83304A1060/snapshot" "instruments/FUND/120478602/simple_chart_history?chartType=PRICE&interval=M1&idNotation=277381" "instruments/STOCK/92472/simple_chart_history?chartType=PRICE&interval=M1&idNotation=277381" "stocks/ISIN:US83304A1060/quote" "instruments/query?searchValue=snap" "funds/ISIN:IE00BK5BQT80/simple_quote_list" "stocks/92472/snapshot"; do echo "$(hit "$OV/$u") $u $(head -c 90 /tmp/o)"; done
-          echo "--- the website page"
+          hit() { curl -s -o /tmp/o -w "%{http_code}" -A "$UA" "$@"; }
           curl -s -A "$UA" "https://www.onvista.de/etf/Vanguard-FTSE-All-World-UCITS-ETF-USD-Acc-ETF-IE00BK5BQT80" -o /tmp/page
-          echo "size $(wc -c < /tmp/page); next data: $(grep -c '__NEXT_DATA__' /tmp/page)"
-          grep -oiE '(x-ov[a-z-]*token|ovtoken|ov_token|balblair|brkrz)[^,;]{0,80}' /tmp/page | sort -u | head -8
+          echo "--- device/application values in the bundles"
+          for js in $(grep -oE '/_next/static/[^"]+\.js' /tmp/page | sort -u | head -60); do curl -s -A "$UA" "https://www.onvista.de$js"; done > /tmp/all.js
+          grep -oE '(device|application)\s*[:=]\s*"[A-Za-z_]{2,20}"' /tmp/all.js | sort | uniq -c | sort -rn | head -10
+          grep -oE '"(WEB|DESKTOP|MOBILE|ONVISTA|ONVISTA_WEB|ov-web)"' /tmp/all.js | sort | uniq -c | sort -rn | head -10
+          grep -oE '.{100}simple_chart_history.{200}' /tmp/all.js | head -2
+          grep -oE '.{60}X-ov-balblair.{160}' /tmp/all.js | head -2
+          grep -oE '.{60}X-ctr.{120}' /tmp/all.js | head -2
+          echo "--- snapshot with guessed params"
+          for q in "?device=WEB&application=ONVISTA" "?device=DESKTOP&application=ONVISTA" "?device=web&application=onvista" "?application=ONVISTA"; do echo "$q $(hit "$OV/funds/ISIN:IE00BK5BQT80/snapshot$q") $(head -c 70 /tmp/o)"; done
+          echo "--- from the page HTML (no API)"
           python3 - <<'PY'
           import re,json
           s=open('/tmp/page').read()
-          m=re.search(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', s, re.S)
-          if m:
-              d=json.loads(m.group(1)); t=json.dumps(d)
-              print("next data size", len(t))
-              for k in ["quoteList","\"last\"","datetimeLast","idNotation","chart"]:
-                  i=t.find(k); print(k, t[i:i+160] if i>=0 else "—")
+          d=json.loads(re.search(r'<script id="__NEXT_DATA__"[^>]*>(.*?)</script>', s, re.S).group(1))
+          t=json.dumps(d)
+          for k in ['"chartData"','"history"','"datetimeTick"','"tick"']:
+              i=t.find(k); print(k, t[i:i+120] if i>=0 else '—')
           PY
-          echo "--- JS bundles mentioning the api"
-          for js in $(grep -oE '/_next/static/[^"]+\.js' /tmp/page | sort -u | head -40); do curl -s -A "$UA" "https://www.onvista.de$js" -o /tmp/js; c=$(grep -oE 'x-ov[a-z-]*token|X-ov-token|X-ovf-token|balblair' /tmp/js | sort -u | tr '\n' ' '); [ -n "$c" ] && echo "$js: $c" && grep -oE '.{120}(X-ov-token|X-ovf-token|X-ov-balblair).{160}' /tmp/js | head -3; done
