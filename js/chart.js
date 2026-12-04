@@ -1,7 +1,7 @@
 // Our own price chart: history from onvista (stocks, ETFs, certificates) or CoinGecko (crypto),
 // drawn as an SVG area chart with range buttons and a touch/mouse crosshair.
 // Both APIs allow browser requests, so no third-party widget, logo or consent prompt is needed.
-import { CRYPTO, isCryptoCode } from "./crypto.js?v=180";
+import { CRYPTO, isCryptoCode } from "./crypto.js?v=181";
 
 const OV = "https://api.onvista.de/api/v1";
 const RANGES = {
@@ -512,7 +512,7 @@ function mountRanged(host, ranges, loader) {
       if (mine !== token) return;
       console.warn("Chart failed", e);
       plot.classList.remove("is-loading");
-      plot.innerHTML = `<p class="pchart__msg">Couldn't load the price history right now.</p>`;
+      plot.innerHTML = `<p class="pchart__msg pchart__msg--sad"><img src="img/bag-sad.svg" alt="" width="56" height="56" />Couldn't load the price history right now.</p>`;
     }
   };
 

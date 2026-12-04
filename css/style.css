@@ -467,6 +467,10 @@ body.sheet-open { overflow: hidden; }
 .pchart__band { fill: color-mix(in srgb, var(--ink) 8%, transparent); }
 .pchart__read .up { color: var(--up); } .pchart__read .down { color: var(--down); }
 .pchart__msg { margin: 0; height: 100%; min-height: 180px; display: grid; place-items: center; color: var(--ink-3); font-size: 14px; text-align: center; }
+.pchart__msg--sad { place-content: center; gap: 10px; }
+.pchart__msg--sad img { display: block; margin: 0 auto; animation: sadbob 3.2s ease-in-out infinite; transform-origin: 50% 100%; }
+@keyframes sadbob { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg) translateY(1px); } }
+@media (prefers-reduced-motion: reduce) { .pchart__msg--sad img { animation: none; } }
 .pchart__ranges { display: flex; gap: 4px; padding: 3px; background: var(--bg); border: 1px solid var(--line); border-radius: 999px; }
 .pchart__ranges button { flex: 1; border: 0; background: transparent; color: var(--ink-3); font: 600 13px/1 var(--sans); padding: 8px 0; border-radius: 999px; cursor: pointer; }
 .pchart__ranges button[aria-selected="true"] { background: var(--ink); color: var(--bg); }
