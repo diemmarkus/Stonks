@@ -1,0 +1,17 @@
+name: probe
+on: workflow_dispatch
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          node -e '
+          const R="https://stonks-relay.diemmarkus.workers.dev/ls/";
+          (async()=>{for(const isin of ["IE00BK5BQT80","US67066G1040","US0378331005","IE00B4L5Y983"]){
+            const s=await (await fetch(R+".lstc/instrument/search/main?q="+isin+"&localeId=2",{headers:{Origin:"https://diemmarkus.github.io"}})).json();
+            const h=(s||[]).find(x=>x.isin===isin); console.log(isin, JSON.stringify(s).slice(0,300));
+            if(!h) continue; const id=h.instrumentId||h.id;
+            for (const t of ["history","intraday"]) { const d=await (await fetch(R+"instrument/chart/dataForInstrument?instrumentId="+id+"&marketId=1&quotetype=mid&series="+t+"&type="+(t=="intraday"?"mini":"full")+"&localeId=2")).json();
+              const a=d.series?.[t]?.data||[]; console.log("  ",t,id,a.length,JSON.stringify(a.slice(-2)));}
+            const dd=await (await fetch(R+"days?instrumentId="+id+"&days=7")).json(); console.log("   days",(dd.data||[]).length);
+          }})()'
