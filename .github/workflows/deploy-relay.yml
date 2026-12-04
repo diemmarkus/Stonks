@@ -37,7 +37,24 @@ jobs:
           if [ -z "$SUB" ]; then
             curl -s -X PUT -H "$AUTH" -H "Content-Type: application/json" --data '{"subdomain":"diemmarkus"}' "$API" | jq -c '{success, errors}'
           else echo "workers.dev subdomain: $SUB"; fi
-          npx --yes wrangler@3 deploy worker/ls-proxy.js --name stonks-relay --compatibility-date 2026-12-01 2>&1 | tee out.txt
+          # storage for the collected minute prices (Workers KV "stonks-intraday"), created once
+          KV=https://api.cloudflare.com/client/v4/accounts/$ID/storage/kv/namespaces
+          NS=$(curl -s -H "$AUTH" "$KV?per_page=100" | jq -r '.result[]? | select(.title=="stonks-intraday") | .id' | head -1)
+          if [ -z "$NS" ]; then NS=$(curl -s -X POST -H "$AUTH" -H "Content-Type: application/json" --data '{"title":"stonks-intraday"}' "$KV" | jq -r '.result.id // empty'); fi
+          if [ -z "$NS" ]; then echo "Couldn't create the KV namespace (does the token allow Workers KV Storage: Edit?)"; exit 1; fi
+          echo "KV namespace: $NS"
+          cat > worker/wrangler.toml <<TOML
+          name = "stonks-relay"
+          main = "ls-proxy.js"
+          compatibility_date = "2026-12-01"
+          workers_dev = true
+          kv_namespaces = [{ binding = "INTRADAY", id = "$NS" }]
+          [triggers]
+          # after trading ends at L&S (23:00 Vienna), Monday to Friday
+          crons = ["15 22 * * 1-5"]
+          TOML
+          sed -i 's/^          //' worker/wrangler.toml
+          (cd worker && npx --yes wrangler@3 deploy 2>&1) | tee out.txt
           URL=$(grep -o 'https://[a-z0-9.-]*\.workers\.dev' out.txt | head -1)
           echo "url=$URL" >> "$GITHUB_OUTPUT"
       - name: Save the address

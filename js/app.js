@@ -1,7 +1,7 @@
-import { isConfigured, signIn, signOutUser, onUser, clearLocalData } from "./firebase.js?v=193";
-import { legalDoc } from "./legal.js?v=193";
-import { isCryptoCode } from "./crypto.js?v=193";
-import { renderOverview2 } from "./overview2.js?v=193";
+import { isConfigured, signIn, signOutUser, onUser, clearLocalData } from "./firebase.js?v=194";
+import { legalDoc } from "./legal.js?v=194";
+import { isCryptoCode } from "./crypto.js?v=194";
+import { renderOverview2 } from "./overview2.js?v=194";
 
 const $ = (id) => document.getElementById(id);
 const fmt2 = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -59,7 +59,7 @@ const state = {
 };
 
 // Real Firestore store, or the in-memory demo portfolio (nothing saved, safe to show friends).
-const loadStore = () => (state.demo ? import("./demo-store.js?v=193") : import("./store.js?v=193"));
+const loadStore = () => (state.demo ? import("./demo-store.js?v=194") : import("./store.js?v=194"));
 const DEMO_USER = { uid: "demo", displayName: "Demo portfolio", email: "Sample data · nothing is saved", photoURL: "img/logo.svg", isDemo: true };
 
 /* ---------- toast ---------- */
@@ -193,23 +193,23 @@ async function loadPrices() {
 
 /* Instant prices for ISINs the hourly job hasn't priced yet: ask onvista straight from the browser. */
 const liveTried = new Map(); // isin → promise
+const livePending = new Set(); // ISINs whose price is on its way (shown as "loading", not "no live price")
 function lookupLive(isin) {
   if (liveTried.has(isin)) return liveTried.get(isin);
   const known = state.isin[isin];
   if ((known && !known.stale) || !isValidId(isin)) return Promise.resolve(known || null);
   {
     const lookup = isCryptoCode(isin)
-      ? import("./crypto.js?v=193").then(({ lookupCrypto }) => lookupCrypto([isin])).then((r) => r[isin] || null)
-      : import("./onvista.js?v=193").then(({ lookupIsin }) => lookupIsin(isin, {}, known?.kind ? { kind: known.kind, name: known.name } : null))
-        // onvista busy or without it: Lang & Schwarz (keeps your own name for it)
-        .catch(() => null)
-        .then((q) => q || import("./ls.js?v=193").then(({ lsAvailable, lsQuote }) => (lsAvailable() ? lsQuote(isin) : null))
-          .then((l) => {
-            if (!l) return null;
-            // L&S names are short codes ("VANG.FTSE A.W. DLA"): keep the name and type we already know
-            const h = (state.holdings || []).find((x) => x.isin === isin);
-            return { ...l, name: known?.name || h?.name || l.name, type: known?.type || h?.type || l.type, kind: known?.kind, ov: known?.ov };
-          }));
+      ? import("./crypto.js?v=194").then(({ lookupCrypto }) => lookupCrypto([isin])).then((r) => r[isin] || null)
+      // Lang & Schwarz first (onvista stopped serving prices to other apps on 4 Dec 2026), onvista
+      // as the fallback; L&S names are short codes, so the name and type we already know are kept
+      : import("./ls.js?v=194").then(({ lsAvailable, lsQuote }) => (lsAvailable() ? lsQuote(isin).catch(() => null) : null))
+        .then((l) => {
+          if (!l) return null;
+          const h = (state.holdings || []).find((x) => x.isin === isin);
+          return { ...l, name: known?.name || h?.name || l.name, type: known?.type || h?.type || l.type, kind: known?.kind, ov: known?.ov };
+        })
+        .then((q) => q || import("./onvista.js?v=194").then(({ lookupIsin }) => lookupIsin(isin, {}, known?.kind ? { kind: known.kind, name: known.name } : null)));
     liveTried.set(isin, lookup
       .then((q) => {
         if (q) {
@@ -222,6 +222,8 @@ function lookupLive(isin) {
         return q;
       })
       .catch((e) => { console.warn(`Live lookup for ${isin} failed`, e); liveTried.delete(isin); return state.isin[isin] || null; }));
+    livePending.add(isin);
+    liveTried.get(isin).finally(() => { livePending.delete(isin); renderCurrent(); });
     track(liveTried.get(isin));
   }
   return liveTried.get(isin);
@@ -277,7 +279,7 @@ function moverCard(d, title, body, info) {
 }
 // What the movers are based on — folded behind the (i) in the Top gainers card
 const moversInfo = (data) => data && !data.sample
-  ? `${moverRange === "1D" ? "Daily change" : `Change over ${moverRange} (from onvista's price history)`} among a fixed watchlist of ${data.quotes?.length ?? ""} large US-listed stocks and ETFs · prices via ${esc(data.source || "market data")} · updated ${stampOf(data.updatedAt)}. Not investment advice — just numbers.`
+  ? `${moverRange === "1D" ? "Daily change" : `Change over ${moverRange} (in euros, from Lang & Schwarz's price history)`} among a fixed watchlist of ${data.quotes?.length ?? ""} large US-listed stocks and ETFs · prices via ${esc(data.source || "market data")} · updated ${stampOf(data.updatedAt)}. Not investment advice — just numbers.`
   : null;
 
 // Analyst consensus: score from -2 (all strong sell) to +2 (all strong buy)
@@ -768,6 +770,7 @@ function renderOverview() {
 /* ======================================================================
    Portfolio
    ====================================================================== */
+let pfOrder = [];            // Portfolio order as last sorted with all prices in
 let openPos = null;          // key (ISIN) of the unfolded position, kept across re-renders
 let closedOpen = false;      // the folded "Sold" group stays as you left it
 document.addEventListener("toggle", (e) => { if (e.target.matches?.("details.closed")) closedOpen = e.target.open; }, true);
@@ -808,7 +811,15 @@ function renderPortfolio() {
 
   const rows = state.holdings.map(valuate);
   // biggest gain first, biggest loss last; positions without a live price at the end
-  const groups = lotGroups(rows).sort((a, b) => (b.live - a.live) || (b.gain - a.gain));
+  // while prices are still arriving, keep the order you see (rows jumping under your thumb is the
+  // worst kind of loading); sort for real once they're all in
+  const loadingPrices = [...livePending].some((isin) => state.holdings.some((h) => h.isin === isin));
+  const ranked = lotGroups(rows).sort((a, b) => (b.live - a.live) || (b.gain - a.gain));
+  const groups = loadingPrices && pfOrder.length
+    ? ranked.sort((a, b) => ((pfOrder.indexOf(a.key) + 1) || 1e9) - ((pfOrder.indexOf(b.key) + 1) || 1e9))
+    : ranked;
+  if (!loadingPrices || !pfOrder.length) pfOrder = groups.map((g) => g.key);
+  const waiting = (g) => !g.live && livePending.has(g.isin);
   // fully sold positions fold away at the bottom
   const openGroups = groups.filter((g) => !g.closed);
   const closedGroups = groups.filter((g) => g.closed).sort((a, b) => b.gain - a.gain);
@@ -823,7 +834,7 @@ function renderPortfolio() {
           <button class="holding pos__head" type="button" data-pos="${esc(g.key)}" aria-expanded="${open}" aria-controls="pos-${i}">
             <div class="row__id">
               <div class="row__title">${esc(g.label)}<span class="holding__tag holding__tag--${g.type}">${{ etf: "ETF", certificate: "Certificate", crypto: "Crypto" }[g.type] || "Stock"}</span></div>
-              <div class="row__name">${g.closed ? "Sold" : fmtEur(g.value)}${g.live || g.closed ? "" : ` · <span class="stale">no live price</span>`}</div>
+              <div class="row__name">${g.closed ? "Sold" : waiting(g) ? `<span class="stale">loading…</span>` : `${fmtEur(g.value)}${g.live ? "" : ` · <span class="stale">no live price</span>`}`}</div>
             </div>
             <div class="row__nums">
               ${g.live || g.closed ? `<div class="row__price ${dir(g.gain)}">${fmtEurSigned(g.gain)}</div>
@@ -835,7 +846,7 @@ function renderPortfolio() {
               <div class="pos__realrow">
                 <div class="pos__facts">
                   <p class="pos__real"><span>${esc(g.realName)}</span> · ${esc(g.sub)}</p>
-                  <p class="pos__real">${g.closed ? "all sold" : `${fmtQty.format(g.qty)} × ${fmtEur(g.avgBuy)}${buys > 1 || sells ? " avg" : ""} → ${g.live ? `<b class="pos__now">${fmtEur(g.price)}</b>` : "no live price"}`}</p>
+                  <p class="pos__real">${g.closed ? "all sold" : `${fmtQty.format(g.qty)} × ${fmtEur(g.avgBuy)}${buys > 1 || sells ? " avg" : ""} → ${g.live ? `<b class="pos__now">${fmtEur(g.price)}</b>` : waiting(g) ? "loading…" : "no live price"}`}</p>
                   ${g.realized ? `<p class="pos__real">Realised: <span class="${dir(g.realized)}">${fmtEurSigned(g.realized)}</span> · open: <span class="${dir(g.value - g.cost)}">${fmtEurSigned(g.value - g.cost)}</span></p>` : ""}
                 </div>
                 <span class="pos__verdict-slot" data-pos-verdict-slot="${esc(g.key)}">${open ? posRatingHtml(g.key, "button") : ""}</span>
@@ -1172,13 +1183,13 @@ function pickResult(isin) {
 async function runSearch(text) {
   const mine = ++searchToken;
   const q = text.trim().toLowerCase();
-  const { CRYPTO } = await import("./crypto.js?v=193");
+  const { CRYPTO } = await import("./crypto.js?v=194");
   const coins = Object.entries(CRYPTO)
     .filter(([, c]) => c.name.toLowerCase().includes(q) || c.ticker.toLowerCase() === q)
     .map(([code, c]) => ({ isin: code, name: `${c.name} (${c.ticker})`, type: "crypto" }));
   let found = [];
   try {
-    const { searchInstruments } = await import("./onvista.js?v=193");
+    const { searchInstruments } = await import("./onvista.js?v=194");
     found = await searchInstruments(text.trim());
   } catch (e) { console.warn("Search failed", e); }
   if (mine !== searchToken) return;
@@ -1367,10 +1378,10 @@ async function importFiles(files) {
         const pdf = /\.pdf$/i.test(file.name) || file.type === "application/pdf" || new TextDecoder().decode(buf.slice(0, 5)) === "%PDF-";
         let r;
         if (pdf) {
-          const { pdfLines, parseFlatexPdf } = await import("./import-pdf.js?v=193");
+          const { pdfLines, parseFlatexPdf } = await import("./import-pdf.js?v=194");
           r = parseFlatexPdf(await pdfLines(buf));
         } else {
-          const { decode, parseTrades } = await import("./import-csv.js?v=193");
+          const { decode, parseTrades } = await import("./import-csv.js?v=194");
           r = parseTrades(decode(buf));
         }
         trades.push(...r.trades); skipped.push(...r.skipped);
@@ -1722,7 +1733,7 @@ function placeDeskChart(body, kept) {
   node.dataset.sig = sig;
   node.innerHTML = `<div class="pos__chart"></div>`;
   hero.after(node);
-  import("./chart.js?v=193").then(({ mountPortfolioChart }) => mountPortfolioChart(node.querySelector(".pos__chart"), { positions, trades: tradesOf(null, true), live: liveTotal() }));
+  import("./chart.js?v=194").then(({ mountPortfolioChart }) => mountPortfolioChart(node.querySelector(".pos__chart"), { positions, trades: tradesOf(null, true), live: liveTotal() }));
 }
 // the portfolio's value right now, stamped with the newest price time (the chart's last point)
 function liveTotal() {
@@ -1739,7 +1750,7 @@ function togglePortfolioChart() {
     node.className = "inline inline--total";
     node.innerHTML = `<div class="pos__chart"></div>`;
     const positions = portfolioChartPositions();
-    import("./chart.js?v=193").then(({ mountPortfolioChart }) => mountPortfolioChart(node.querySelector(".pos__chart"), { positions, trades: tradesOf(null, true), live: liveTotal() }));
+    import("./chart.js?v=194").then(({ mountPortfolioChart }) => mountPortfolioChart(node.querySelector(".pos__chart"), { positions, trades: tradesOf(null, true), live: liveTotal() }));
     return node;
   });
 }
@@ -1754,7 +1765,7 @@ function openPortfolioChartSheetUnused() {
   pill.hidden = false;
   pill.className = `pill ${dir(t.day)}`;
   pill.textContent = `${fmtEurSigned(t.day)} · ${fmtPct(t.dayPct)}`;
-  import("./chart.js?v=193").then(({ mountPortfolioChart }) => mountPortfolioChart($("sheet-chart"), { positions: [...byKey.values()], trades: tradesOf(null, true), live: liveTotal() }));
+  import("./chart.js?v=194").then(({ mountPortfolioChart }) => mountPortfolioChart($("sheet-chart"), { positions: [...byKey.values()], trades: tradesOf(null, true), live: liveTotal() }));
   lastFocus = document.activeElement;
   sheet.hidden = false;
   document.body.classList.add("sheet-open");
@@ -1768,7 +1779,7 @@ document.addEventListener("keydown", (e) => {
 
 // Our own chart (js/chart.js): onvista history for securities, CoinGecko for crypto.
 async function mountChart(host, id, currency, venue, hint, credit = true) {
-  const { mountPriceChart } = await import("./chart.js?v=193");
+  const { mountPriceChart } = await import("./chart.js?v=194");
   // the latest price we show above the chart is its last point (history lags behind it)
   const q = currency === "EUR" ? quoteFor(id) : null;
   const live = q?.price && q.time ? { price: q.price, t: Date.parse(q.time) } : null;
@@ -1873,7 +1884,7 @@ function ov2Ctx(rows, t, pos) {
     stamp: state.pricesAt ? stampOf(state.pricesAt) : "", events: ov2Events(pos),
     // the map over 1W … All: each position's price change over that range (onvista / CoinGecko history)
     mapChanges: async (list, range) => {
-      const { changesOver } = await import("./chart.js?v=193");
+      const { changesOver } = await import("./chart.js?v=194");
       return changesOver(list.map((p) => {
         const q = p.isin ? null : state.prices.get(p.key);
         return { key: p.key, id: p.isin || p.key, currency: p.isin ? "EUR" : "USD", venue: p.isin ? state.venues[p.isin] : undefined, known: ovKnown(p.isin), live: p.isin ? quoteFor(p.isin)?.price : undefined, hint: p.isin ? undefined : { name: q?.name, price: q?.price } };
@@ -1881,7 +1892,7 @@ function ov2Ctx(rows, t, pos) {
     },
     // month by month (or quarter / year): price change per calendar period
     monthChanges: async (list, opts) => {
-      const { periodChanges } = await import("./chart.js?v=193");
+      const { periodChanges } = await import("./chart.js?v=194");
       return periodChanges(list.map((p) => {
         const q = p.isin ? null : state.prices.get(p.key);
         return { key: p.key, id: p.isin || p.key, currency: p.isin ? "EUR" : "USD", venue: p.isin ? state.venues[p.isin] : undefined, known: ovKnown(p.isin), live: p.isin ? quoteFor(p.isin)?.price : undefined, hint: p.isin ? undefined : { name: q?.name, price: q?.price } };
@@ -1929,7 +1940,7 @@ function yearsCard(rows) {
   if (yearsState.sig !== sig && !yearsState.loading) {
     yearsState.loading = true;
     const positions = portfolioChartPositions();
-    track(import("./chart.js?v=193").then(({ portfolioYears }) => portfolioYears(positions))
+    track(import("./chart.js?v=194").then(({ portfolioYears }) => portfolioYears(positions))
       .then((d) => { yearsState.data = d; yearsState.sig = sig; })
       .catch((e) => { console.warn("Year by year failed", e); yearsState.sig = sig; yearsState.data = null; })
       .finally(() => { yearsState.loading = false; renderCurrent(); }));
@@ -2649,7 +2660,7 @@ function showCachedUser(user) {
 
 /* Demo portfolio: a sample portfolio in memory, to show the app without your own holdings. */
 async function enterDemo() {
-  const { resetDemo } = await import("./demo-store.js?v=193");
+  const { resetDemo } = await import("./demo-store.js?v=194");
   resetDemo();
   state.demo = true;
   state.names = {};

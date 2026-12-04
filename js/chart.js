@@ -1,9 +1,9 @@
 // Our own price chart: history from onvista (stocks, ETFs, certificates) or CoinGecko (crypto),
 // drawn as an SVG area chart with range buttons and a touch/mouse crosshair.
 // Both APIs allow browser requests, so no third-party widget, logo or consent prompt is needed.
-import { CRYPTO, isCryptoCode } from "./crypto.js?v=193";
-import { ovFetch } from "./onvista.js?v=193";
-import { lsAvailable, lsHistory } from "./ls.js?v=193";
+import { CRYPTO, isCryptoCode } from "./crypto.js?v=194";
+import { ovFetch } from "./onvista.js?v=194";
+import { lsAvailable, lsRange } from "./ls.js?v=194";
 
 const OV = "https://api.onvista.de/api/v1";
 const RANGES = {
@@ -42,6 +42,9 @@ const sourceCache = new Map();
 // known: { type, id, notation } from the app's price lookup → no search / snapshot requests at all
 function resolve(id, currency, venue, hint, known) {
   const key = `${id}|${currency}|${venue || ""}`;
+  // Since 4 Dec 2026 onvista no longer serves prices or history to other apps: securities with an
+  // ISIN come from Lang & Schwarz (EUR); onvista is only tried when there's no L&S relay.
+  if (isIsin(id) && currency === "EUR" && lsAvailable()) return Promise.resolve({ kind: "ls", isin: id, currency: "EUR", credit: "Lang & Schwarz" });
   if (!sourceCache.has(key) && known?.id && known.type && currency === "EUR") {
     sourceCache.set(key, Promise.resolve({ kind: "onvista", type: known.type, id: known.id, notation: known.notation, currency: "EUR", credit: "onvista" }));
   }
@@ -159,9 +162,8 @@ async function historyFetch(src, range, background) {
   const R = RANGES[range];
   let pts = [];
   if (src.kind === "ls") {
-    // L&S: today by the minute for 1D, daily closes for everything else
-    const from = new Date(`${startDate(R.back)}T00:00:00`).getTime();
-    pts = await lsHistory(src.isin, { intraday: range === "1D", from: range === "1D" ? 0 : from });
+    // L&S: today by the minute for 1D, collected 15-minute days for 1W / 1M, daily closes beyond
+    pts = await lsRange(src.isin, range, new Date(`${startDate(R.back)}T00:00:00`).getTime());
   } else if (src.kind === "crypto") {
     if (!R.cg) throw new Error("range not available");
     const r = await fetch(`https://api.coingecko.com/api/v3/coins/${src.cg}/market_chart?vs_currency=eur&days=${R.cg}`);

@@ -1,9 +1,51 @@
 // stonks' relay to Lang & Schwarz (ls-tc.de): their price API works fine but doesn't let browsers
-// call it (no CORS headers), so the app asks through this tiny Cloudflare Worker instead.
-// Only GET requests to ls-tc.de's JSON API, only from the stonks page; answers are cached briefly,
-// so many phones asking for the same chart cause one request to L&S. Nothing is stored or logged here.
+// call it (no CORS headers), so the app asks through this small Cloudflare Worker instead.
+// Only GET requests to two ls-tc.de JSON calls (search, chart data), only from the stonks page;
+// answers are cached briefly, so many phones asking for the same chart cause one request to L&S.
+//
+// It also keeps L&S's minute prices day by day, because L&S itself only has today's: every chart
+// request marks its instrument as "seen" (for 8 days, no user data), and after trading ends each
+// weekday (cron) the relay saves the day's prices of every seen instrument, thinned to 15 minutes,
+// for 40 days. /ls/days?instrumentId=…&days=N returns them, so 1W and 1M charts keep their detail.
+// Storage: Cloudflare KV namespace bound as INTRADAY (stonks-intraday). Prices only, nothing personal.
 const ALLOWED = ["https://diemmarkus.github.io", "http://localhost:8765"];
 const UPSTREAM = "https://www.ls-tc.de/_rpc/json/";
+const SEEN_TTL = 8 * 86400, DAY_TTL = 40 * 86400, STEP = 15 * 60e3;
+const UA = { "User-Agent": "Mozilla/5.0 (stonks price relay)", Accept: "application/json" };
+
+const json = (body, cors, ttl = 60) =>
+  new Response(JSON.stringify(body), { headers: { "content-type": "application/json", "Cache-Control": `public, max-age=${ttl}`, ...cors } });
+
+// a day in Vienna time ("YYYY-MM-DD"), the exchange's day
+const viennaDay = (ms) => new Date(ms).toLocaleDateString("sv-SE", { timeZone: "Europe/Vienna" });
+
+// minute prices → last price of every 15 minutes
+function thin15(data) {
+  const out = new Map();
+  for (const [t, v] of data) if (v > 0) out.set(Math.floor(t / STEP) * STEP, [t, v]);
+  return [...out.values()].sort((a, b) => a[0] - b[0]);
+}
+
+async function saveToday(env) {
+  if (!env.INTRADAY) return;
+  const ids = [];
+  let cursor;
+  do {
+    const page = await env.INTRADAY.list({ prefix: "seen:", cursor });
+    ids.push(...page.keys.map((k) => k.name.slice(5)));
+    cursor = page.list_complete ? null : page.cursor;
+  } while (cursor);
+  for (const id of ids) {
+    try {
+      const r = await fetch(`${UPSTREAM}instrument/chart/dataForInstrument?instrumentId=${id}&marketId=1&quotetype=mid&series=intraday&type=mini&localeId=2`, { headers: UA });
+      if (!r.ok) continue;
+      const data = (await r.json())?.series?.intraday?.data || [];
+      const pts = thin15(data);
+      if (!pts.length) continue;
+      await env.INTRADAY.put(`day:${id}:${viennaDay(pts[pts.length - 1][0])}`, JSON.stringify(pts), { expirationTtl: DAY_TTL });
+    } catch {}
+  }
+}
 
 export default {
   async fetch(req, env, ctx) {
@@ -18,15 +60,29 @@ export default {
     if (req.method === "OPTIONS") return new Response(null, { headers: cors });
     if (req.method !== "GET" || !url.pathname.startsWith("/ls/")) return new Response("Not found", { status: 404, headers: cors });
     const path = url.pathname.slice(4);
+    const id = (url.searchParams.get("instrumentId") || "").replace(/\D/g, "");
+
+    // the collected days of an instrument: { data: [[t, price], …] } (15-minute steps, oldest first)
+    if (path === "days") {
+      if (!id || !env.INTRADAY) return json({ data: [] }, cors);
+      const days = Math.min(31, Math.max(1, Number(url.searchParams.get("days")) || 7));
+      const since = viennaDay(Date.now() - days * 86400e3);
+      const keys = (await env.INTRADAY.list({ prefix: `day:${id}:` })).keys.map((k) => k.name).filter((k) => k.slice(-10) >= since);
+      const parts = await Promise.all(keys.map((k) => env.INTRADAY.get(k, "json")));
+      return json({ data: parts.filter(Array.isArray).flat().sort((a, b) => a[0] - b[0]) }, cors, 600);
+    }
+
     // only the two calls stonks makes: instrument search and chart data
     if (!/^(\.lstc\/instrument\/search\/main|instrument\/chart\/dataForInstrument)$/.test(path)) return new Response("Not allowed", { status: 403, headers: cors });
+    // remember the instrument for the daily collection (one write per instrument per 8 days at most)
+    if (id && env.INTRADAY) ctx.waitUntil(env.INTRADAY.get(`seen:${id}`).then((v) => (v ? null : env.INTRADAY.put(`seen:${id}`, "1", { expirationTtl: SEEN_TTL }))).catch(() => {}));
     const target = UPSTREAM + path + url.search;
     // intraday data for a minute, history and search for an hour
     const ttl = /series=[^&]*intraday/.test(url.search) ? 60 : 3600;
     const cache = caches.default, key = new Request(target);
     let res = await cache.match(key);
     if (!res) {
-      const up = await fetch(target, { headers: { "User-Agent": "Mozilla/5.0 (stonks price relay)", Accept: "application/json" } });
+      const up = await fetch(target, { headers: UA });
       res = new Response(up.body, up);
       res.headers.set("Cache-Control", `public, max-age=${ttl}`);
       if (up.ok) ctx.waitUntil(cache.put(key, res.clone()));
@@ -34,5 +90,10 @@ export default {
     res = new Response(res.body, res);
     for (const [k, v] of Object.entries(cors)) res.headers.set(k, v);
     return res;
+  },
+
+  // after trading ends (L&S: until 23:00 Vienna), Monday to Friday
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(saveToday(env));
   },
 };

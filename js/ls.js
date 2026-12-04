@@ -2,7 +2,7 @@
 // or doesn't answer, prices and charts come from L&S instead. L&S doesn't allow browser requests,
 // so they go through stonks' own relay (worker/ls-proxy.js, address in proxy-config.js). EUR prices
 // from the L&S exchange, which trades like gettex (early morning to late evening).
-import { LS_PROXY } from "./proxy-config.js?v=193";
+import { LS_PROXY } from "./proxy-config.js?v=194";
 
 export const lsAvailable = () => Boolean(LS_PROXY);
 const IDS_KEY = "stonks-ls-ids-v1"; // ISIN → L&S instrument id, so the search runs once per security
@@ -29,13 +29,34 @@ export async function lsInstrument(isin) {
 
 const series = (d, name) => ((d?.series?.[name]?.data) || []).filter((p) => Array.isArray(p) && p[1] > 0).map(([t, v]) => ({ t, v }));
 
-// price history: "intraday" (today, by the minute) for 1D, daily closes otherwise; since `from` (ms)
-export async function lsHistory(isin, { intraday = false, from = 0 } = {}) {
+// days the relay collected (15-minute prices, kept for 40 days; see worker/ls-proxy.js)
+async function lsDays(id, days) {
+  try { return ((await get(`days?instrumentId=${id}&days=${days}`)).data || []).map(([t, v]) => ({ t, v })); } catch { return []; }
+}
+const viennaDay = (ms) => new Date(ms).toLocaleDateString("sv-SE", { timeZone: "Europe/Vienna" });
+
+// A chart range from L&S: 1D = today by the minute (the last collected day before trading starts);
+// 1W / 1M = the collected 15-minute days plus today, daily closes for days not collected (yet);
+// longer ranges = daily closes. from: start of the range (ms).
+export async function lsRange(isin, range, from) {
   const ins = await lsInstrument(isin);
   if (!ins) throw new Error(`${isin} not at L&S`);
-  const s = intraday ? "intraday" : "history";
-  const d = await get(`instrument/chart/dataForInstrument?instrumentId=${ins.id}&marketId=1&quotetype=mid&series=${s}&type=${intraday ? "mini" : "full"}&localeId=2`);
-  return series(d, s).filter((p) => p.t >= from);
+  const chart = (s) => get(`instrument/chart/dataForInstrument?instrumentId=${ins.id}&marketId=1&quotetype=mid&series=${s}&type=${s === "intraday" ? "mini" : "full"}&localeId=2`);
+  if (range === "1D") {
+    const today = series(await chart("intraday"), "intraday");
+    if (today.length >= 2) return today;
+    const last = await lsDays(ins.id, 5);
+    const day = last.length ? viennaDay(last[last.length - 1].t) : null;
+    return day ? last.filter((p) => viennaDay(p.t) === day) : today;
+  }
+  if (range === "1W" || range === "1M") {
+    const [d, days, today] = await Promise.all([chart("history"), lsDays(ins.id, range === "1W" ? 8 : 32), chart("intraday").then((x) => series(x, "intraday")).catch(() => [])]);
+    const fine = [...days, ...today].filter((p) => p.t >= from);
+    const covered = new Set(fine.map((p) => viennaDay(p.t)));
+    const daily = series(d, "history").filter((p) => p.t >= from && !covered.has(viennaDay(p.t)));
+    return [...daily, ...fine].sort((a, b) => a.t - b.t);
+  }
+  return series(await chart("history"), "history").filter((p) => p.t >= from);
 }
 
 // the latest price, today's change against yesterday's close (shaped like onvista's lookupIsin)
