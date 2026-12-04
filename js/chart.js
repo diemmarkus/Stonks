@@ -1,9 +1,9 @@
 // Our own price chart: history from onvista (stocks, ETFs, certificates) or CoinGecko (crypto),
 // drawn as an SVG area chart with range buttons and a touch/mouse crosshair.
 // Both APIs allow browser requests, so no third-party widget, logo or consent prompt is needed.
-import { CRYPTO, isCryptoCode } from "./crypto.js?v=194";
-import { ovFetch } from "./onvista.js?v=194";
-import { lsAvailable, lsRange } from "./ls.js?v=194";
+import { CRYPTO, isCryptoCode } from "./crypto.js?v=195";
+import { ovFetch } from "./onvista.js?v=195";
+import { lsAvailable, lsRange } from "./ls.js?v=195";
 
 const OV = "https://api.onvista.de/api/v1";
 const RANGES = {
@@ -136,7 +136,7 @@ async function writeStored(key, pts) {
   try { if (typeof caches !== "undefined" && pts.length) await (await caches.open(HIST_STORE)).put(storeUrl(key), new Response(JSON.stringify({ at: Date.now(), pts }), { headers: { "content-type": "application/json" } })); } catch {}
 }
 function history(src, range, background = false) {
-  const key = `${src.kind}|${src.id || src.cg}|${src.notation || ""}|${range}`;
+  const key = `${src.kind}|${src.id || src.cg || src.isin}|${src.notation || ""}|${range}`;
   if (histCache.has(key)) return Promise.resolve(histCache.get(key));
   if (!histPending.has(key)) {
     histPending.set(key, (async () => {
