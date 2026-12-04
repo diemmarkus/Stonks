@@ -8,10 +8,12 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
       - run: |
+          sed -i 's/    } catch { byKey.set(it.key, periods.map(() => null)); }/    } catch (e) { console.log("ERR", it.id, e.message, e.stack.split("\\n")[1]); byKey.set(it.key, periods.map(() => null)); }/' js/chart.js
+          grep -n 'console.log("ERR"' js/chart.js
           cat > t.mjs <<'JS'
           const { periodChanges } = await import("./js/chart.js");
-          const ids = ["IE00BK5BQT80","US83304A1060","US67066G1040","DE000A0S9GB0","US0378331005","LU0908500753","IE00B4ND3602","XFC000A2YY6Q","US0846707026","DE0007164600","US5949181045","IE00B5BMR087"];
-          for (const step of [1, 3]) {
+          const ids = ["IE00BK5BQT80","US83304A1060"];
+          for (const step of [1]) {
             const t0 = Date.now();
             const r = await periodChanges(ids.map((id) => ({ key: id, id, currency: "EUR" })), { count: step === 1 ? 12 : 20, step });
             console.log("step", step, "ms", Date.now() - t0, r.periods.map(p=>p.from).join(","));
