@@ -3,27 +3,35 @@
 // onvista's API allows cross-origin requests, so the browser can call it directly.
 
 // onvista limits how many requests one connection may make in a burst (HTTP 429 "TOO_MANY_REQUESTS").
-// Every onvista request in the app goes through here: at most 4 at a time, and a 429 is retried
-// after a pause that grows (0.8 s, 1.6 s, 3.2 s, plus a little jitter) instead of failing at once.
+// Every onvista request in the app goes through here: at most 2 at a time, spaced out, and a 429
+// pauses the whole queue for a while (growing) and is then retried, instead of failing at once.
 // What you're looking at goes first: a chart you open jumps the queue; background work (the map,
 // month by month) waits (opts.background). A request that hangs is given up after 15 s so it can't
 // block the queue.
-const OV_MAX = 4;
-let ovActive = 0;
+const OV_MAX = 2;   // requests in flight at once
+const OV_GAP = 150; // ms between two request starts
+let ovActive = 0, ovNextAt = 0, ovPauseUntil = 0, ovPause = 0;
 const ovWaiting = []; // [{ go, background }]
+const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 export async function ovFetch(url, opts = {}) {
   const { background, ...fetchOpts } = opts;
   if (ovActive >= OV_MAX) await new Promise((go) => (background ? ovWaiting.push({ go, background }) : ovWaiting.unshift({ go, background })));
   ovActive++;
   try {
     for (let attempt = 0; ; attempt++) {
+      // one pace for all: after a 429 everything pauses (1 s, 2 s, 4 s, then 8 s), not just this request
+      const wait = Math.max(ovPauseUntil, ovNextAt) - Date.now();
+      if (wait > 0) await sleep(wait);
+      ovNextAt = Date.now() + OV_GAP;
       const ctl = typeof AbortController === "function" ? new AbortController() : null;
       const timer = ctl && setTimeout(() => ctl.abort(), 15000);
       let r;
       try { r = await fetch(url, ctl ? { ...fetchOpts, signal: ctl.signal } : fetchOpts); }
       finally { clearTimeout(timer); }
-      if (r.status !== 429 || attempt >= 3) return r;
-      await new Promise((ok) => setTimeout(ok, 800 * 2 ** attempt + Math.random() * 300));
+      if (r.status !== 429) { ovPause = 0; return r; }
+      ovPause = Math.min(8000, ovPause ? ovPause * 2 : 1000);
+      ovPauseUntil = Date.now() + ovPause + Math.random() * 300;
+      if (attempt >= 3) return r;
     }
   } finally {
     ovActive--;

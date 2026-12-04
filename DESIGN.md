@@ -171,14 +171,16 @@ in big totals (`€28,413.15`).
 onvista limits bursts of requests (HTTP 429 "too many requests"); in Dec 2026 a burst left Month by
 month empty for everything but crypto. So:
 
-- **One door**: every onvista request goes through `ovFetch` (`js/onvista.js`): at most 4 at a
-  time, 429s retried with growing pauses, a 15 s timeout. Never call `fetch` on onvista directly.
+- **One door**: every onvista request goes through `ovFetch` (`js/onvista.js`): at most 2 at a
+  time, spaced out; a 429 pauses the whole queue (1, 2, 4, then 8 s) before retrying; 15 s timeout. Never call `fetch` on onvista directly.
 - **First things first**: what the person opened (a chart) jumps the queue; background loads (the
   map, month by month) pass `{ background: true }`.
 - **Look it up once**: the price lookup remembers where onvista keeps a security (`kind`, `ov`);
   charts and cards reuse it (`known`) instead of searching again. Only the history is fetched.
 - **Keep what doesn't change**: finished months' prices live on the device (`stonks-month-ends-v1`);
   only the running month is loaded. Prefer this over re-fetching for anything historical.
+- **Show the last copy**: chart history is kept on the device (`stonks-history`, minutes for
+  intraday ranges, 6 h for daily ones); when onvista is busy or offline, the stored copy is shown.
 - **Never silently empty**: when data is missing, say so ("Some prices didn't load. Trying again
   shortly.") and retry by itself; don't cache a failed or gappy result for the whole visit.
 - **New source or endpoint**: same rules (queue, retry, cache), and list it on the privacy page.

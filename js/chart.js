@@ -1,8 +1,8 @@
 // Our own price chart: history from onvista (stocks, ETFs, certificates) or CoinGecko (crypto),
 // drawn as an SVG area chart with range buttons and a touch/mouse crosshair.
 // Both APIs allow browser requests, so no third-party widget, logo or consent prompt is needed.
-import { CRYPTO, isCryptoCode } from "./crypto.js?v=187";
-import { ovFetch } from "./onvista.js?v=187";
+import { CRYPTO, isCryptoCode } from "./crypto.js?v=189";
+import { ovFetch } from "./onvista.js?v=189";
 
 const OV = "https://api.onvista.de/api/v1";
 const RANGES = {
@@ -111,9 +111,39 @@ async function resolveUncached(id, currency, venue) {
 /* ---------- history ---------- */
 const histCache = new Map();
 
-async function history(src, range, background = false) {
+// Price history, kept on this device (Cache Storage "stonks-history") so a chart you've seen opens
+// without asking onvista again: short ranges for a few minutes, daily ones for 6 hours. When onvista
+// is busy (429) or unreachable, the last copy on the device is shown instead of nothing.
+const HIST_STORE = "stonks-history";
+const HIST_TTL = { "1D": 3 * 60e3, "1W": 10 * 60e3, "1M": 30 * 60e3 }; // others: 6 h
+const histPending = new Map();
+const storeUrl = (key) => `${location.origin}/__history/${encodeURIComponent(key)}`;
+async function readStored(key) {
+  try { if (typeof caches === "undefined") return null; const r = await (await caches.open(HIST_STORE)).match(storeUrl(key)); return r ? await r.json() : null; } catch { return null; }
+}
+async function writeStored(key, pts) {
+  try { if (typeof caches !== "undefined" && pts.length) await (await caches.open(HIST_STORE)).put(storeUrl(key), new Response(JSON.stringify({ at: Date.now(), pts }), { headers: { "content-type": "application/json" } })); } catch {}
+}
+function history(src, range, background = false) {
   const key = `${src.kind}|${src.id || src.cg}|${src.notation || ""}|${range}`;
-  if (histCache.has(key)) return histCache.get(key);
+  if (histCache.has(key)) return Promise.resolve(histCache.get(key));
+  if (!histPending.has(key)) {
+    histPending.set(key, (async () => {
+      const stored = await readStored(key);
+      if (stored?.pts?.length && Date.now() - stored.at < (HIST_TTL[range] ?? 6 * 3600e3)) return stored.pts;
+      try {
+        const pts = await historyFetch(src, range, background);
+        writeStored(key, pts);
+        return pts;
+      } catch (e) {
+        if (stored?.pts?.length) return stored.pts; // onvista busy: the last copy on this device
+        throw e;
+      }
+    })().then((pts) => { histCache.set(key, pts); return pts; }).finally(() => histPending.delete(key)));
+  }
+  return histPending.get(key);
+}
+async function historyFetch(src, range, background) {
   const R = RANGES[range];
   let pts = [];
   if (src.kind === "crypto") {
@@ -143,9 +173,7 @@ async function history(src, range, background = false) {
     }
   }
   pts = clean(pts);
-  pts = thin(pts, 1500);
-  histCache.set(key, pts);
-  return pts;
+  return thin(pts, 1500);
 }
 
 // onvista timestamps come in seconds, sometimes in ms or µs: normalise to ms.
