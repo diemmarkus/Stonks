@@ -11,8 +11,8 @@
 // Crypto confirmations name the coin without an ISIN ("Nr.…/1 Kauf BITCOIN"); the coin is found
 // in the flatex crypto list (js/crypto.js).
 
-import { num, isoDate } from "./import-csv.js?v=186";
-import { CRYPTO } from "./crypto.js?v=186";
+import { num, isoDate } from "./import-csv.js?v=187";
+import { CRYPTO } from "./crypto.js?v=187";
 
 const ISIN = /\b([A-Z]{2}[A-Z0-9]{9}\d)\b/;
 

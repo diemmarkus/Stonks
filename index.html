@@ -35,7 +35,7 @@
   <link rel="manifest" href="site.webmanifest" />
   <link rel="preload" href="fonts/inter-tight.woff" as="font" type="font/woff" crossorigin />
   <link rel="preload" href="fonts/manrope.woff" as="font" type="font/woff" crossorigin />
-  <link rel="stylesheet" href="css/style.css?v=186" />
+  <link rel="stylesheet" href="css/style.css?v=187" />
   <!-- signed in last time? hide the sign-in button until the app knows (no flash of the start page) -->
   <script>try { if (localStorage.getItem("stonks-session-v1")) document.documentElement.classList.add("has-session"); } catch (e) {}</script>
   <!-- start faster: open the connections and fetch the app's modules in parallel, not one after another -->
@@ -48,8 +48,8 @@
     // from the device (Chrome would fetch them twice); signed in last time: the database part too.
     (function () {
       if (navigator.serviceWorker && navigator.serviceWorker.controller) return;
-      const list = ['js/firebase.js?v=186', 'js/firebase-config.js?v=186', 'js/legal.js?v=186', 'js/crypto.js?v=186', 'js/overview2.js?v=186', 'https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js', 'https://www.gstatic.com/firebasejs/13.3.0/firebase-auth.js'];
-      if (document.documentElement.classList.contains("has-session")) list.push("https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js", "js/onvista.js?v=186", "js/store.js?v=186");
+      const list = ['js/firebase.js?v=187', 'js/firebase-config.js?v=187', 'js/legal.js?v=187', 'js/crypto.js?v=187', 'js/overview2.js?v=187', 'https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js', 'https://www.gstatic.com/firebasejs/13.3.0/firebase-auth.js'];
+      if (document.documentElement.classList.contains("has-session")) list.push("https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js", "js/onvista.js?v=187", "js/store.js?v=187");
       for (const h of list) { const l = document.createElement("link"); l.rel = "modulepreload"; l.href = h; document.head.appendChild(l); }
     })();
   </script>
@@ -230,6 +230,6 @@
 
   <div class="toast" id="toast" role="status" hidden></div>
 
-  <script type="module" src="js/app.js?v=186"></script>
+  <script type="module" src="js/app.js?v=187"></script>
 </body>
 </html>
