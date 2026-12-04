@@ -11,15 +11,22 @@
 const OV_MAX = 2;   // requests in flight at once
 const OV_GAP = 150; // ms between two request starts
 let ovActive = 0, ovNextAt = 0, ovPauseUntil = 0, ovPause = 0;
+// When onvista keeps refusing (3 refusals in a row) it's left alone for a minute: requests answer
+// "busy" at once, so the app switches to Lang & Schwarz right away instead of waiting for retries.
+let ovRefusals = 0, ovRestUntil = 0;
+export const ovResting = () => Date.now() < ovRestUntil;
+const busy = () => new Response('{"ERROR":"TOO_MANY_REQUESTS"}', { status: 429, headers: { "content-type": "application/json" } });
 const ovWaiting = []; // [{ go, background }]
 const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
 export async function ovFetch(url, opts = {}) {
   const { background, ...fetchOpts } = opts;
+  if (ovResting()) return busy();
   if (ovActive >= OV_MAX) await new Promise((go) => (background ? ovWaiting.push({ go, background }) : ovWaiting.unshift({ go, background })));
   ovActive++;
   try {
     for (let attempt = 0; ; attempt++) {
       // one pace for all: after a 429 everything pauses (1 s, 2 s, 4 s, then 8 s), not just this request
+      if (ovResting()) return busy();
       const wait = Math.max(ovPauseUntil, ovNextAt) - Date.now();
       if (wait > 0) await sleep(wait);
       ovNextAt = Date.now() + OV_GAP;
@@ -28,7 +35,8 @@ export async function ovFetch(url, opts = {}) {
       let r;
       try { r = await fetch(url, ctl ? { ...fetchOpts, signal: ctl.signal } : fetchOpts); }
       finally { clearTimeout(timer); }
-      if (r.status !== 429) { ovPause = 0; return r; }
+      if (r.status !== 429) { ovPause = 0; ovRefusals = 0; return r; }
+      if (++ovRefusals >= 3) { ovRestUntil = Date.now() + 60000; ovRefusals = 0; ovPause = 0; return r; }
       ovPause = Math.min(8000, ovPause ? ovPause * 2 : 1000);
       ovPauseUntil = Date.now() + ovPause + Math.random() * 300;
       if (attempt >= 3) return r;
@@ -94,6 +102,7 @@ export async function lookupIsin(isin, fetchOpts = {}, known = null) {
 
 async function snapshotQuote(isin, kind, fetchOpts) {
   const r = await ovFetch(`https://api.onvista.de/api/v1/${kind}/ISIN:${isin}/snapshot`, fetchOpts);
+  if (r.status === 429) throw new Error("onvista busy");
   if (!r.ok) return null;
   const snap = await r.json();
   return { q: pickQuote(snap), snap };

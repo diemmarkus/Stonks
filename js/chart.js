@@ -1,8 +1,9 @@
 // Our own price chart: history from onvista (stocks, ETFs, certificates) or CoinGecko (crypto),
 // drawn as an SVG area chart with range buttons and a touch/mouse crosshair.
 // Both APIs allow browser requests, so no third-party widget, logo or consent prompt is needed.
-import { CRYPTO, isCryptoCode } from "./crypto.js?v=189";
-import { ovFetch } from "./onvista.js?v=189";
+import { CRYPTO, isCryptoCode } from "./crypto.js?v=192";
+import { ovFetch } from "./onvista.js?v=192";
+import { lsAvailable, lsHistory } from "./ls.js?v=192";
 
 const OV = "https://api.onvista.de/api/v1";
 const RANGES = {
@@ -46,9 +47,14 @@ function resolve(id, currency, venue, hint, known) {
   }
   if (!sourceCache.has(key)) {
     const run = hint?.name && !isIsin(id) && !isCryptoCode(id) ? resolveTicker(id, hint) : resolveUncached(id, currency, venue);
-    sourceCache.set(key, run.catch((e) => { sourceCache.delete(key); throw e; }));
+    sourceCache.set(key, run.catch((e) => {
+      sourceCache.delete(key);
+      // onvista busy or down: Lang & Schwarz has the same securities in euros
+      if (isIsin(id) && currency === "EUR" && lsAvailable()) return { kind: "ls", isin: id, currency: "EUR", credit: "Lang & Schwarz" };
+      throw e;
+    }));
   }
-  return sourceCache.get(key);
+  return sourceCache.get(key).then((src) => (src.kind === "onvista" && isIsin(id) && currency === "EUR" ? { ...src, isin: id } : src));
 }
 const isIsin = (v) => /^[A-Z]{2}[A-Z0-9]{9}\d$/.test(v);
 const US_HOME = /nasdaq|nyse|new york|amex|arca|cboe|bats/i;
@@ -78,6 +84,7 @@ async function resolveTicker(id, { name, price }) {
 async function resolveUncached(id, currency, venue) {
   if (isCryptoCode(id)) return { kind: "crypto", cg: CRYPTO[id].cg, currency: "EUR", credit: "CoinGecko" };
   const s = await ovFetch(`${OV}/instruments/search/facet?searchValue=${encodeURIComponent(id)}`);
+  if (s.status === 429) throw new Error("onvista busy");
   const hits = s.ok ? ((await s.json()).facets || []).flatMap((f) => f.results || []) : [];
   // A ticker like "NVDA" also matches bonds, indices and leveraged products named after it:
   // only shares and funds count, the company's own share first.
@@ -91,6 +98,7 @@ async function resolveUncached(id, currency, venue) {
   const isinOrId = hit.isin ? `ISIN:${hit.isin}` : `ISIN:${id}`;
   for (const k of [first, ...["funds", "stocks", "derivatives", "bonds"].filter((x) => x !== first)]) {
     const r = await ovFetch(`${OV}/${k}/${isinOrId}/snapshot`);
+    if (r.status === 429) throw new Error("onvista busy");
     if (!r.ok) continue;
     const snap = await r.json();
     const inst = snap.instrument;
@@ -136,7 +144,11 @@ function history(src, range, background = false) {
         writeStored(key, pts);
         return pts;
       } catch (e) {
-        if (stored?.pts?.length) return stored.pts; // onvista busy: the last copy on this device
+        // onvista busy: Lang & Schwarz, else the last copy on this device
+        if (src.isin && src.kind !== "ls" && lsAvailable()) {
+          try { const pts = await historyFetch({ kind: "ls", isin: src.isin }, range, background); if (pts.length) { writeStored(key, pts); return pts; } } catch {}
+        }
+        if (stored?.pts?.length) return stored.pts;
         throw e;
       }
     })().then((pts) => { histCache.set(key, pts); return pts; }).finally(() => histPending.delete(key)));
@@ -146,7 +158,11 @@ function history(src, range, background = false) {
 async function historyFetch(src, range, background) {
   const R = RANGES[range];
   let pts = [];
-  if (src.kind === "crypto") {
+  if (src.kind === "ls") {
+    // L&S: today by the minute for 1D, daily closes for everything else
+    const from = new Date(`${startDate(R.back)}T00:00:00`).getTime();
+    pts = await lsHistory(src.isin, { intraday: range === "1D", from: range === "1D" ? 0 : from });
+  } else if (src.kind === "crypto") {
     if (!R.cg) throw new Error("range not available");
     const r = await fetch(`https://api.coingecko.com/api/v3/coins/${src.cg}/market_chart?vs_currency=eur&days=${R.cg}`);
     if (!r.ok) throw new Error(`CoinGecko HTTP ${r.status}`);

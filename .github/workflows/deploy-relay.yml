@@ -1,0 +1,41 @@
+name: Deploy price relay
+# Puts worker/ls-proxy.js on Cloudflare Workers (free plan) and writes its address into
+# js/proxy-config.js. Needs two repository secrets: CLOUDFLARE_API_TOKEN (template "Edit Cloudflare
+# Workers") and CLOUDFLARE_ACCOUNT_ID.
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["worker/**", ".github/workflows/deploy-relay.yml"]
+permissions:
+  contents: write
+concurrency: { group: update-prices, cancel-in-progress: false }
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - name: Deploy
+        id: deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then echo "Secrets not set yet: skipping"; exit 0; fi
+          npx --yes wrangler@3 deploy worker/ls-proxy.js --name stonks-relay --compatibility-date 2026-12-01 2>&1 | tee out.txt
+          URL=$(grep -o 'https://[a-z0-9.-]*\.workers\.dev' out.txt | head -1)
+          echo "url=$URL" >> "$GITHUB_OUTPUT"
+      - name: Save the address
+        if: steps.deploy.outputs.url != ''
+        run: |
+          URL="${{ steps.deploy.outputs.url }}"
+          sed -i -E "s#^export const LS_PROXY = \".*\";#export const LS_PROXY = \"$URL\";#" js/proxy-config.js
+          if git diff --quiet; then echo "address unchanged"; exit 0; fi
+          sh scripts/bump-version.sh
+          git config user.name "github-actions[bot]"
+          git config user.email "41898699+github-actions[bot]@users.noreply.github.com"
+          git commit -am "Price relay address"
+          git pull --rebase -X theirs origin main && git push

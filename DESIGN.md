@@ -183,6 +183,10 @@ month empty for everything but crypto. So:
   intraday ranges, 6 h for daily ones); when onvista is busy or offline, the stored copy is shown.
 - **Never silently empty**: when data is missing, say so ("Some prices didn't load. Trying again
   shortly.") and retry by itself; don't cache a failed or gappy result for the whole visit.
+- **Backup source**: when onvista refuses or fails, prices and history come from Lang & Schwarz
+  (`js/ls.js`) through stonks' own relay (`worker/ls-proxy.js` on Cloudflare; address in
+  `js/proxy-config.js`, written by the "Deploy price relay" workflow). L&S answers in euros from
+  its own exchange, so a price can differ from gettex by a few cents.
 - **New source or endpoint**: same rules (queue, retry, cache), and list it on the privacy page.
 
 ## Time ranges
