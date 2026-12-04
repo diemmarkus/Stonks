@@ -166,6 +166,23 @@ in big totals (`€28,413.15`).
 - Keep labels short and literal: "Biggest winner", "Net today", "Sold for". No "for you", no
   "incl. …" hints when the number already includes it.
 
+## Fetching prices (onvista and other sources)
+
+onvista limits bursts of requests (HTTP 429 "too many requests"); in Dec 2026 a burst left Month by
+month empty for everything but crypto. So:
+
+- **One door**: every onvista request goes through `ovFetch` (`js/onvista.js`): at most 4 at a
+  time, 429s retried with growing pauses, a 15 s timeout. Never call `fetch` on onvista directly.
+- **First things first**: what the person opened (a chart) jumps the queue; background loads (the
+  map, month by month) pass `{ background: true }`.
+- **Look it up once**: the price lookup remembers where onvista keeps a security (`kind`, `ov`);
+  charts and cards reuse it (`known`) instead of searching again. Only the history is fetched.
+- **Keep what doesn't change**: finished months' prices live on the device (`stonks-month-ends-v1`);
+  only the running month is loaded. Prefer this over re-fetching for anything historical.
+- **Never silently empty**: when data is missing, say so ("Some prices didn't load. Trying again
+  shortly.") and retry by itself; don't cache a failed or gappy result for the whole visit.
+- **New source or endpoint**: same rules (queue, retry, cache), and list it on the privacy page.
+
 ## Time ranges
 
 One set everywhere: **1D · 1W · 1M · 6M · 1Y · 5Y · All** (price and portfolio charts, top movers,

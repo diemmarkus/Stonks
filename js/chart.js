@@ -111,7 +111,7 @@ async function resolveUncached(id, currency, venue) {
 /* ---------- history ---------- */
 const histCache = new Map();
 
-async function history(src, range) {
+async function history(src, range, background = false) {
   const key = `${src.kind}|${src.id || src.cg}|${src.notation || ""}|${range}`;
   if (histCache.has(key)) return histCache.get(key);
   const R = RANGES[range];
@@ -125,7 +125,7 @@ async function history(src, range) {
     const p = new URLSearchParams({ chartType: "PRICE", interval: R.ov, startDate: startDate(R.back), endDate: iso(new Date(Date.now() + 864e5)), withEarnings: "false" });
     if (src.notation) p.set("idNotation", src.notation);
     if (R.res) p.set("resolution", R.res);
-    const r = await ovFetch(`${OV}/instruments/${src.type}/${src.id}/simple_chart_history?${p}`);
+    const r = await ovFetch(`${OV}/instruments/${src.type}/${src.id}/simple_chart_history?${p}`, { background });
     if (!r.ok) throw new Error(`onvista HTTP ${r.status}`);
     const d = await r.json();
     // keep timestamps and prices from the same pair of arrays (tick ↔ datetimeTick, last ↔ datetimeLast)
@@ -668,7 +668,7 @@ export async function changesOver(items, range) {
     try {
       if (isCryptoCode(it.id) && !RANGES[range]?.cg) { out.set(it.key, null); return; }
       const src = await resolve(it.id, it.currency, it.venue, it.hint, it.known);
-      const pts = await history(src, range);
+      const pts = await history(src, range, true);
       out.set(it.key, pts.length >= 2 ? (pts[pts.length - 1].v / pts[0].v - 1) * 100 : null);
     } catch { out.set(it.key, null); }
   }));
@@ -679,6 +679,19 @@ export async function changesOver(items, range) {
 // A period's change = its last price / the previous period's last price; the last period runs to now.
 // opts: { count: periods, step: months per period (1, 3 or 12) }
 // items: [{ key, id, currency, venue, hint }] → { periods: [{ from, to }] ("YYYY-MM"), byKey: Map key → [% | null] }
+// Month-end prices on this device: a finished month never changes, so once known it's never
+// fetched again; only the running month needs a price (the live quote, or the history's last).
+// { "id|venue": { "YYYY-MM": price | null } } — null: the security didn't trade yet back then.
+const MONTH_ENDS_KEY = "stonks-month-ends-v1";
+let monthEnds = null;
+const loadEnds = () => { if (!monthEnds) { try { monthEnds = JSON.parse(localStorage.getItem(MONTH_ENDS_KEY) || "{}"); } catch { monthEnds = {}; } } return monthEnds; };
+const saveEnds = () => { try { localStorage.setItem(MONTH_ENDS_KEY, JSON.stringify(monthEnds)); } catch {} };
+
+// Month by month (or quarter / year): each position's price change per calendar period.
+// A period's change = its last price / the previous period's last price; the last period runs to now.
+// opts: { count: periods, step: months per period (1, 3 or 12) }
+// items: [{ key, id, currency, venue, hint, known, live }] (live: the latest price, for the running month)
+// → { periods: [{ from, to }] ("YYYY-MM"), byKey: Map key → [% | null] }
 export async function periodChanges(items, { count = 12, step = 1 } = {}) {
   const now = new Date(), cm = now.getFullYear() * 12 + now.getMonth();
   const ym = (n) => `${Math.floor(n / 12)}-${String((n % 12) + 1).padStart(2, "0")}`;
@@ -689,22 +702,43 @@ export async function periodChanges(items, { count = 12, step = 1 } = {}) {
   const endOf = (n) => (n >= cm ? Date.now() : new Date(Math.floor((n + 1) / 12), (n + 1) % 12, 1).getTime() - 1);
   const back = cm - periods[0].a + 1; // months of history needed
   const range = back <= 12 ? "1Y" : back <= 59 ? "5Y" : "All";
+  const needMonths = [...new Set(periods.flatMap(({ a, b }) => [a - 1, b]))].filter((n) => n < cm);
+  const ends = loadEnds();
+  let changed = false;
   const byKey = new Map();
   await Promise.all(items.map(async (it) => {
+    const ck = `${it.id}|${it.venue || ""}`;
+    const mine = (ends[ck] ||= {});
     try {
-      const src = await resolve(it.id, it.currency, it.venue, it.hint, it.known);
-      // CoinGecko's free plan stops at a year: older periods stay empty
-      const pts = await history(src, isCryptoCode(it.id) ? "1Y" : range);
-      const close = (t) => {
-        let lo = 0, hi = pts.length - 1, best = -1;
-        while (lo <= hi) { const m = (lo + hi) >> 1; if (pts[m].t <= t) { best = m; lo = m + 1; } else hi = m - 1; }
-        return best < 0 ? null : pts[best].v;
-      };
+      let nowPrice = it.live > 0 ? it.live : null;
+      const complete = needMonths.every((n) => ym(n) in mine) && nowPrice != null;
+      if (!complete) {
+        const src = await resolve(it.id, it.currency, it.venue, it.hint, it.known);
+        const r = isCryptoCode(it.id) ? "1Y" : range; // CoinGecko's free plan stops at a year
+        const pts = await history(src, r, true);
+        if (!pts.length) throw new Error("no history");
+        const close = (t) => {
+          let lo = 0, hi = pts.length - 1, best = -1;
+          while (lo <= hi) { const m = (lo + hi) >> 1; if (pts[m].t <= t) { best = m; lo = m + 1; } else hi = m - 1; }
+          return best < 0 ? null : pts[best].v;
+        };
+        const covered = new Date(`${startDate(RANGES[r].back)}T00:00:00`).getTime();
+        for (const n of needMonths) {
+          if (ym(n) in mine) continue;
+          const v = close(endOf(n));
+          // keep a price; keep "none" only when the history reached back that far (not listed yet)
+          if (v != null) { mine[ym(n)] = v; changed = true; }
+          else if (endOf(n) >= covered) { mine[ym(n)] = null; changed = true; }
+        }
+        nowPrice ??= pts[pts.length - 1].v;
+      }
+      const priceAt = (n) => (n >= cm ? nowPrice : mine[ym(n)] ?? null);
       byKey.set(it.key, periods.map(({ a, b }) => {
-        const p0 = close(endOf(a - 1)), p1 = close(endOf(b));
+        const p0 = priceAt(a - 1), p1 = priceAt(b);
         return p0 && p1 ? (p1 / p0 - 1) * 100 : null;
       }));
     } catch { byKey.set(it.key, periods.map(() => null)); }
   }));
+  if (changed) saveEnds();
   return { periods: periods.map(({ from, to }) => ({ from, to })), byKey };
 }

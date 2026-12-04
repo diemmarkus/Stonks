@@ -5,21 +5,29 @@
 // onvista limits how many requests one connection may make in a burst (HTTP 429 "TOO_MANY_REQUESTS").
 // Every onvista request in the app goes through here: at most 4 at a time, and a 429 is retried
 // after a pause that grows (0.8 s, 1.6 s, 3.2 s, plus a little jitter) instead of failing at once.
+// What you're looking at goes first: a chart you open jumps the queue; background work (the map,
+// month by month) waits (opts.background). A request that hangs is given up after 15 s so it can't
+// block the queue.
 const OV_MAX = 4;
 let ovActive = 0;
-const ovWaiting = [];
+const ovWaiting = []; // [{ go, background }]
 export async function ovFetch(url, opts = {}) {
-  if (ovActive >= OV_MAX) await new Promise((r) => ovWaiting.push(r));
+  const { background, ...fetchOpts } = opts;
+  if (ovActive >= OV_MAX) await new Promise((go) => (background ? ovWaiting.push({ go, background }) : ovWaiting.unshift({ go, background })));
   ovActive++;
   try {
     for (let attempt = 0; ; attempt++) {
-      const r = await fetch(url, opts);
+      const ctl = typeof AbortController === "function" ? new AbortController() : null;
+      const timer = ctl && setTimeout(() => ctl.abort(), 15000);
+      let r;
+      try { r = await fetch(url, ctl ? { ...fetchOpts, signal: ctl.signal } : fetchOpts); }
+      finally { clearTimeout(timer); }
       if (r.status !== 429 || attempt >= 3) return r;
       await new Promise((ok) => setTimeout(ok, 800 * 2 ** attempt + Math.random() * 300));
     }
   } finally {
     ovActive--;
-    ovWaiting.shift()?.();
+    ovWaiting.shift()?.go();
   }
 }
 

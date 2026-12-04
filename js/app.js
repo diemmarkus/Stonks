@@ -147,7 +147,7 @@ function saveSession() {
   });
 }
 function clearDeviceCache() {
-  try { localStorage.removeItem(SESSION_CACHE); localStorage.removeItem(PRICE_CACHE); } catch {}
+  try { for (const k of [SESSION_CACHE, PRICE_CACHE, "stonks-month-ends-v1"]) localStorage.removeItem(k); } catch {}
 }
 
 /* ======================================================================
@@ -1866,7 +1866,7 @@ function ov2Ctx(rows, t, pos) {
       const { changesOver } = await import("./chart.js?v=186");
       return changesOver(list.map((p) => {
         const q = p.isin ? null : state.prices.get(p.key);
-        return { key: p.key, id: p.isin || p.key, currency: p.isin ? "EUR" : "USD", venue: p.isin ? state.venues[p.isin] : undefined, known: ovKnown(p.isin), hint: p.isin ? undefined : { name: q?.name, price: q?.price } };
+        return { key: p.key, id: p.isin || p.key, currency: p.isin ? "EUR" : "USD", venue: p.isin ? state.venues[p.isin] : undefined, known: ovKnown(p.isin), live: p.isin ? quoteFor(p.isin)?.price : undefined, hint: p.isin ? undefined : { name: q?.name, price: q?.price } };
       }), range);
     },
     // month by month (or quarter / year): price change per calendar period
@@ -1874,7 +1874,7 @@ function ov2Ctx(rows, t, pos) {
       const { periodChanges } = await import("./chart.js?v=186");
       return periodChanges(list.map((p) => {
         const q = p.isin ? null : state.prices.get(p.key);
-        return { key: p.key, id: p.isin || p.key, currency: p.isin ? "EUR" : "USD", venue: p.isin ? state.venues[p.isin] : undefined, known: ovKnown(p.isin), hint: p.isin ? undefined : { name: q?.name, price: q?.price } };
+        return { key: p.key, id: p.isin || p.key, currency: p.isin ? "EUR" : "USD", venue: p.isin ? state.venues[p.isin] : undefined, known: ovKnown(p.isin), live: p.isin ? quoteFor(p.isin)?.price : undefined, hint: p.isin ? undefined : { name: q?.name, price: q?.price } };
       }), opts);
     },
     // your first buy of any of these positions ("YYYY-MM-DD", "" when none is dated)

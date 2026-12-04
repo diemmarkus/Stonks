@@ -1052,3 +1052,4 @@ html.has-session #signin { visibility: hidden; }
     --crypto: #C58A00; --crypto-ink: #8A6100; --certs: #7B5CF0; --certs-ink: #5E3FD6;
   }
 }
+.ov2-hm__warn { display: block; margin-bottom: 6px; font-size: 12px; color: var(--ink-3); }

@@ -350,7 +350,10 @@ export function renderOverview2(body, ctx) {
         }).join("")
         + (fold ? `<div class="ov2-gap ov2-hm__more"><button type="button" data-hm-more aria-expanded="${monthsOpen}">${monthsOpen ? "Show less" : `${extra} more`}</button></div>` : "");
       grid.setAttribute("aria-busy", String(!data));
-      read.innerHTML = `<span class="ov2-hm__scale"><span>−${R.sat}%</span><i aria-hidden="true"></i><span>+${R.sat}%</span></span>`;
+      // say so when prices are missing (instead of silent empty cells); it loads again by itself
+      const gaps = data && mapAll.some((pos) => (data.byKey.get(pos.key) || []).every((v) => v == null));
+      read.innerHTML = (gaps ? `<span class="ov2-hm__warn">Some prices didn't load. Trying again shortly.</span>` : "")
+        + `<span class="ov2-hm__scale"><span>−${R.sat}%</span><i aria-hidden="true"></i><span>+${R.sat}%</span></span>`;
     };
     const load = () => {
       data = null; draw();
@@ -358,7 +361,11 @@ export function renderOverview2(body, ctx) {
       const key = `${range}|${mapAll.map((p) => p.key).join(",")}`;
       if (!monthCache.has(key) || retryDue(key)) monthCache.set(key, monthChanges(mapAll, hmSpec()).catch(() => null)
         .then((d) => { noteGaps(key, !d || [...d.byKey.values()].some((v) => v.every((x) => x == null))); return d; }));
-      monthCache.get(key).then((d) => { if (d && my === token && grid.isConnected) { data = d; draw(); } });
+      monthCache.get(key).then((d) => {
+        if (d && my === token && grid.isConnected) { data = d; draw(); }
+        // gaps: try again in a little over 30 s (the cache lets it through then)
+        if (gapsAt.has(key) && my === token) setTimeout(() => { if (my === token && grid.isConnected) load(); }, 31000);
+      });
     };
     load();
     cardEl.addEventListener("click", (e) => {

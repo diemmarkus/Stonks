@@ -43,18 +43,15 @@
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
   <link rel="dns-prefetch" href="https://firestore.googleapis.com" />
   <link rel="dns-prefetch" href="https://api.coingecko.com" />
-  <link rel="modulepreload" href="js/firebase.js?v=186" />
-  <link rel="modulepreload" href="js/firebase-config.js?v=186" />
-  <link rel="modulepreload" href="js/legal.js?v=186" />
-  <link rel="modulepreload" href="js/crypto.js?v=186" />
-  <link rel="modulepreload" href="js/overview2.js?v=186" />
-  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js" />
-  <link rel="modulepreload" href="https://www.gstatic.com/firebasejs/13.3.0/firebase-auth.js" />
   <script>
-    // signed in last time: fetch the database module and the price lookup early too
-    if (document.documentElement.classList.contains("has-session")) for (const h of ["https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js", "js/onvista.js?v=186", "js/store.js?v=186"]) {
-      const l = document.createElement("link"); l.rel = "modulepreload"; l.href = h; document.head.appendChild(l);
-    }
+    // fetch the app's modules early, in parallel. Not when the service worker already serves them
+    // from the device (Chrome would fetch them twice); signed in last time: the database part too.
+    (function () {
+      if (navigator.serviceWorker && navigator.serviceWorker.controller) return;
+      const list = ['js/firebase.js?v=186', 'js/firebase-config.js?v=186', 'js/legal.js?v=186', 'js/crypto.js?v=186', 'js/overview2.js?v=186', 'https://www.gstatic.com/firebasejs/13.3.0/firebase-app.js', 'https://www.gstatic.com/firebasejs/13.3.0/firebase-auth.js'];
+      if (document.documentElement.classList.contains("has-session")) list.push("https://www.gstatic.com/firebasejs/13.3.0/firebase-firestore.js", "js/onvista.js?v=186", "js/store.js?v=186");
+      for (const h of list) { const l = document.createElement("link"); l.rel = "modulepreload"; l.href = h; document.head.appendChild(l); }
+    })();
   </script>
 </head>
 <body>
