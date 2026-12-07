@@ -1,6 +1,6 @@
 {
-  "updatedAt": "2026-12-07T20:35:19.829Z",
-  "marketTime": "2026-12-07T20:34:44.000Z",
+  "updatedAt": "2026-12-07T23:40:32.227Z",
+  "marketTime": "2026-12-07T21:00:00.000Z",
   "source": "Finnhub",
   "sample": false,
   "stocks": {
@@ -8,46 +8,46 @@
       {
         "symbol": "META",
         "name": "Meta Platforms",
-        "price": 651.19,
-        "change": 25.49,
-        "changePct": 4.07
-      },
-      {
-        "symbol": "NFLX",
-        "name": "Netflix",
-        "price": 59.55,
-        "change": 1.57,
-        "changePct": 2.71
+        "price": 650.6,
+        "change": 24.9,
+        "changePct": 3.98
       },
       {
         "symbol": "DIS",
         "name": "Walt Disney",
-        "price": 132.76,
-        "change": 2.73,
-        "changePct": 2.1
+        "price": 132.94,
+        "change": 2.91,
+        "changePct": 2.24
+      },
+      {
+        "symbol": "MSFT",
+        "name": "Microsoft",
+        "price": 458.57,
+        "change": 8.57,
+        "changePct": 1.9
       }
     ],
     "losers": [
       {
         "symbol": "TSLA",
         "name": "Tesla",
-        "price": 369.79,
-        "change": -40.86,
-        "changePct": -9.95
+        "price": 368.12,
+        "change": -42.53,
+        "changePct": -10.36
       },
       {
         "symbol": "NVDA",
         "name": "NVIDIA",
-        "price": 130.09,
-        "change": -8.72,
-        "changePct": -6.28
+        "price": 130.87,
+        "change": -7.94,
+        "changePct": -5.72
       },
       {
         "symbol": "AMD",
         "name": "Advanced Micro Devices",
-        "price": 426.54,
-        "change": -24.6,
-        "changePct": -5.45
+        "price": 428.69,
+        "change": -22.45,
+        "changePct": -4.98
       }
     ]
   },
@@ -63,9 +63,9 @@
       {
         "symbol": "VGK",
         "name": "Vanguard FTSE Europe",
-        "price": 86.87,
-        "change": 0.62,
-        "changePct": 0.72
+        "price": 86.86,
+        "change": 0.61,
+        "changePct": 0.71
       },
       {
         "symbol": "TLT",
@@ -79,23 +79,23 @@
       {
         "symbol": "SMH",
         "name": "VanEck Semiconductor",
-        "price": 421.83,
-        "change": -18.96,
-        "changePct": -4.3
+        "price": 423.32,
+        "change": -17.47,
+        "changePct": -3.96
       },
       {
         "symbol": "ARKK",
         "name": "ARK Innovation",
-        "price": 70.05,
-        "change": -1.94,
-        "changePct": -2.69
+        "price": 70.2,
+        "change": -1.79,
+        "changePct": -2.49
       },
       {
-        "symbol": "XLK",
-        "name": "Technology Select Sector",
-        "price": 156.54,
-        "change": -4.27,
-        "changePct": -2.66
+        "symbol": "ICLN",
+        "name": "iShares Global Clean Energy",
+        "price": 14.81,
+        "change": -0.36,
+        "changePct": -2.37
       }
     ]
   },
@@ -104,201 +104,201 @@
       "symbol": "AAPL",
       "name": "Apple",
       "kind": "stock",
-      "price": 348.35,
-      "change": 2.48,
-      "changePct": 0.72,
+      "price": 349.46,
+      "change": 3.59,
+      "changePct": 1.04,
       "perf": {
-        "1W": -1.44,
-        "1M": 4.11,
-        "6M": 20,
-        "1Y": 33.67,
-        "5Y": 108.45,
-        "All": 12136.87
+        "1W": -1.08,
+        "1M": 4.49,
+        "6M": 20.43,
+        "1Y": 34.15,
+        "5Y": 109.2,
+        "All": 12180.8
       }
     },
     {
       "symbol": "MSFT",
       "name": "Microsoft",
       "kind": "stock",
-      "price": 455.45,
-      "change": 5.45,
-      "changePct": 1.21,
+      "price": 458.57,
+      "change": 8.57,
+      "changePct": 1.9,
       "perf": {
-        "1W": -6.2,
-        "1M": -12.2,
-        "6M": 15.78,
-        "1Y": 1.1,
-        "5Y": 40.61,
-        "All": 2367.15
+        "1W": -5.49,
+        "1M": -11.53,
+        "6M": 16.65,
+        "1Y": 1.87,
+        "5Y": 41.67,
+        "All": 2385.71
       }
     },
     {
       "symbol": "NVDA",
       "name": "NVIDIA",
       "kind": "stock",
-      "price": 130.09,
-      "change": -8.72,
-      "changePct": -6.28,
+      "price": 130.87,
+      "change": -7.94,
+      "changePct": -5.72,
       "perf": {
-        "1W": -14.16,
-        "1M": -29.39,
-        "6M": -32.77,
-        "1Y": -23.66,
-        "5Y": 313.74,
-        "All": 86388.25
+        "1W": -13.58,
+        "1M": -28.91,
+        "6M": -32.31,
+        "1Y": -23.14,
+        "5Y": 316.54,
+        "All": 86974.14
       }
     },
     {
       "symbol": "AMZN",
       "name": "Amazon",
       "kind": "stock",
-      "price": 254.63,
-      "change": 0.11,
-      "changePct": 0.04,
+      "price": 255.26,
+      "change": 0.74,
+      "changePct": 0.29,
       "perf": {
-        "1W": -1.46,
-        "1M": 0.33,
-        "6M": 9.67,
-        "1Y": 18.67,
-        "5Y": 49.6,
-        "All": 11747.96
+        "1W": -1.2,
+        "1M": 0.6,
+        "6M": 9.96,
+        "1Y": 18.99,
+        "5Y": 50,
+        "All": 11779.59
       }
     },
     {
       "symbol": "GOOGL",
       "name": "Alphabet",
       "kind": "stock",
-      "price": 288.19,
-      "change": 2.8,
-      "changePct": 0.98,
+      "price": 287.75,
+      "change": 2.36,
+      "changePct": 0.83,
       "perf": {
-        "1W": -2.01,
-        "1M": 2.43,
-        "6M": -17.65,
-        "1Y": -5.34,
-        "5Y": 98.43,
-        "All": 1174.42
+        "1W": -2.13,
+        "1M": 2.31,
+        "6M": -17.74,
+        "1Y": -5.45,
+        "5Y": 98.2,
+        "All": 1172.96
       }
     },
     {
       "symbol": "META",
       "name": "Meta Platforms",
       "kind": "stock",
-      "price": 651.19,
-      "change": 25.49,
-      "changePct": 4.07
+      "price": 650.6,
+      "change": 24.9,
+      "changePct": 3.98
     },
     {
       "symbol": "TSLA",
       "name": "Tesla",
       "kind": "stock",
-      "price": 369.79,
-      "change": -40.86,
-      "changePct": -9.95,
+      "price": 368.12,
+      "change": -42.53,
+      "changePct": -10.36,
       "perf": {
-        "1W": -10.18,
-        "1M": 5.48,
-        "6M": 0.37,
-        "1Y": -12.9,
-        "5Y": 9.15,
-        "All": 34865.73
+        "1W": -10.57,
+        "1M": 5.02,
+        "6M": -0.07,
+        "1Y": -13.27,
+        "5Y": 8.67,
+        "All": 34714.09
       }
     },
     {
       "symbol": "AVGO",
       "name": "Broadcom",
       "kind": "stock",
-      "price": 309.13,
-      "change": -8.05,
-      "changePct": -2.54,
+      "price": 310.22,
+      "change": -6.96,
+      "changePct": -2.19,
       "perf": {
-        "1W": -4.93,
-        "1M": 7.48,
-        "6M": -15.12,
-        "1Y": -15.88,
-        "5Y": 440.26,
-        "All": 2331.54
+        "1W": -4.51,
+        "1M": 7.95,
+        "6M": -14.74,
+        "1Y": -15.51,
+        "5Y": 442.64,
+        "All": 2342.23
       }
     },
     {
       "symbol": "BRK.B",
       "name": "Berkshire Hathaway",
       "kind": "stock",
-      "price": 577.03,
-      "change": -4.92,
-      "changePct": -0.85,
+      "price": 576.28,
+      "change": -5.67,
+      "changePct": -0.97,
       "perf": {
-        "1W": 1.11,
-        "1M": 3.65,
-        "6M": 25.01,
-        "1Y": 22.51,
-        "5Y": 110.58,
-        "All": 309.71
+        "1W": 1.14,
+        "1M": 3.68,
+        "6M": 25.05,
+        "1Y": 22.55,
+        "5Y": 110.65,
+        "All": 309.83
       }
     },
     {
       "symbol": "JPM",
       "name": "JPMorgan Chase",
       "kind": "stock",
-      "price": 314.69,
-      "change": -3.16,
-      "changePct": -0.99
+      "price": 314.78,
+      "change": -3.07,
+      "changePct": -0.97
     },
     {
       "symbol": "V",
       "name": "Visa",
       "kind": "stock",
-      "price": 433.83,
-      "change": 2.86,
-      "changePct": 0.66,
+      "price": 433.56,
+      "change": 2.59,
+      "changePct": 0.6,
       "perf": {
-        "1W": 1.04,
-        "1M": 5.15,
-        "6M": 42.08,
-        "1Y": 40.25,
-        "5Y": 117.18,
-        "All": 4197.25
+        "1W": 1.08,
+        "1M": 5.19,
+        "6M": 42.13,
+        "1Y": 40.3,
+        "5Y": 117.26,
+        "All": 4198.87
       }
     },
     {
       "symbol": "MA",
       "name": "Mastercard",
       "kind": "stock",
-      "price": 674.79,
-      "change": 6.73,
-      "changePct": 1.01,
+      "price": 674.55,
+      "change": 6.49,
+      "changePct": 0.97,
       "perf": {
-        "1W": 1.41,
-        "1M": 6.18,
-        "6M": 45.61,
-        "1Y": 32.49,
-        "5Y": 106.49,
-        "All": 6082.51
+        "1W": 1.81,
+        "1M": 6.6,
+        "6M": 46.2,
+        "1Y": 33.02,
+        "5Y": 107.32,
+        "All": 6107.41
       }
     },
     {
       "symbol": "LLY",
       "name": "Eli Lilly",
       "kind": "stock",
-      "price": 1422.14,
-      "change": -1.93,
-      "changePct": -0.14,
+      "price": 1428.54,
+      "change": 4.47,
+      "changePct": 0.31,
       "perf": {
-        "1W": 1.83,
-        "1M": 7.59,
-        "6M": 33.12,
-        "1Y": 50.54,
-        "5Y": 507.72,
-        "All": 5303.89
+        "1W": 2.34,
+        "1M": 8.13,
+        "6M": 33.79,
+        "1Y": 51.3,
+        "5Y": 510.79,
+        "All": 5331.17
       }
     },
     {
       "symbol": "UNH",
       "name": "UnitedHealth",
       "kind": "stock",
-      "price": 358.08,
-      "change": -4.08,
-      "changePct": -1.13,
+      "price": 358.6,
+      "change": -3.56,
+      "changePct": -0.98,
       "perf": {
         "1W": 1.01,
         "1M": -6.66,
@@ -312,240 +312,240 @@
       "symbol": "JNJ",
       "name": "Johnson & Johnson",
       "kind": "stock",
-      "price": 267.8,
-      "change": -0.49,
-      "changePct": -0.18
+      "price": 267.91,
+      "change": -0.38,
+      "changePct": -0.14
     },
     {
       "symbol": "XOM",
       "name": "Exxon Mobil",
       "kind": "stock",
-      "price": 162.6,
-      "change": 0.3,
-      "changePct": 0.18
+      "price": 162.15,
+      "change": -0.15,
+      "changePct": -0.09
     },
     {
       "symbol": "WMT",
       "name": "Walmart",
       "kind": "stock",
-      "price": 125.78,
-      "change": -0.98,
-      "changePct": -0.77
+      "price": 125.72,
+      "change": -1.04,
+      "changePct": -0.82
     },
     {
       "symbol": "COST",
       "name": "Costco",
       "kind": "stock",
-      "price": 1097.03,
-      "change": -8.01,
-      "changePct": -0.72,
+      "price": 1096.73,
+      "change": -8.31,
+      "changePct": -0.75,
       "perf": {
-        "1W": 1.74,
-        "1M": 7.03,
-        "6M": 20.03,
-        "1Y": 31.26,
-        "5Y": 109.96,
-        "All": 1170.74
+        "1W": 1.75,
+        "1M": 7.04,
+        "6M": 20.05,
+        "1Y": 31.27,
+        "5Y": 109.99,
+        "All": 1170.87
       }
     },
     {
       "symbol": "KO",
       "name": "Coca-Cola",
       "kind": "stock",
-      "price": 96.42,
-      "change": 0.7,
-      "changePct": 0.73,
+      "price": 96.34,
+      "change": 0.62,
+      "changePct": 0.65,
       "perf": {
-        "1W": 0.26,
-        "1M": 3.13,
-        "6M": 28.51,
-        "1Y": 47.38,
-        "5Y": 80.53,
-        "All": 443.87
+        "1W": 0.27,
+        "1M": 3.14,
+        "6M": 28.52,
+        "1Y": 47.4,
+        "5Y": 80.55,
+        "All": 443.93
       }
     },
     {
       "symbol": "PEP",
       "name": "PepsiCo",
       "kind": "stock",
-      "price": 138.04,
-      "change": -0.13,
-      "changePct": -0.09,
+      "price": 137.65,
+      "change": -0.52,
+      "changePct": -0.38,
       "perf": {
-        "1W": -2.82,
-        "1M": 0.13,
-        "6M": 3.03,
-        "1Y": 1.84,
-        "5Y": -13.39,
-        "All": 210.22
+        "1W": -2.79,
+        "1M": 0.16,
+        "6M": 3.06,
+        "1Y": 1.87,
+        "5Y": -13.36,
+        "All": 210.31
       }
     },
     {
       "symbol": "NFLX",
       "name": "Netflix",
       "kind": "stock",
-      "price": 59.55,
-      "change": 1.57,
-      "changePct": 2.71,
+      "price": 58.98,
+      "change": 1,
+      "changePct": 1.72,
       "perf": {
-        "1W": -3.12,
-        "1M": -3.81,
-        "6M": -23.08,
-        "1Y": -36.63,
-        "5Y": -1.68,
-        "All": 3011.52
+        "1W": -4,
+        "1M": -4.68,
+        "6M": -23.77,
+        "1Y": -37.2,
+        "5Y": -2.57,
+        "All": 2983.39
       }
     },
     {
       "symbol": "AMD",
       "name": "Advanced Micro Devices",
       "kind": "stock",
-      "price": 426.54,
-      "change": -24.6,
-      "changePct": -5.45
+      "price": 428.69,
+      "change": -22.45,
+      "changePct": -4.98
     },
     {
       "symbol": "ORCL",
       "name": "Oracle",
       "kind": "stock",
-      "price": 93.63,
-      "change": -3.89,
-      "changePct": -3.99,
+      "price": 94.8,
+      "change": -2.72,
+      "changePct": -2.79,
       "perf": {
-        "1W": -15.58,
-        "1M": -17.23,
-        "6M": -53.27,
-        "1Y": -54.16,
-        "5Y": 7.45,
-        "All": 592.2
+        "1W": -14.37,
+        "1M": -16.04,
+        "6M": -52.6,
+        "1Y": -53.5,
+        "5Y": 8.98,
+        "All": 602.09
       }
     },
     {
       "symbol": "CRM",
       "name": "Salesforce",
       "kind": "stock",
-      "price": 180.19,
-      "change": -0.04,
-      "changePct": -0.02,
+      "price": 180.21,
+      "change": -0.02,
+      "changePct": -0.01,
       "perf": {
-        "1W": -7.09,
-        "1M": -13.56,
-        "6M": 3.13,
-        "1Y": -25.99,
-        "5Y": -30.1,
-        "All": 777.48
+        "1W": -7.33,
+        "1M": -13.78,
+        "6M": 2.87,
+        "1Y": -26.18,
+        "5Y": -30.28,
+        "All": 775.26
       }
     },
     {
       "symbol": "ADBE",
       "name": "Adobe",
       "kind": "stock",
-      "price": 215.77,
-      "change": -2.83,
-      "changePct": -1.29,
+      "price": 214.91,
+      "change": -3.69,
+      "changePct": -1.69,
       "perf": {
-        "1W": -5.03,
-        "1M": -7.44,
-        "6M": -8.28,
-        "1Y": -33.44,
-        "5Y": -65.67,
-        "All": 965.34
+        "1W": -5.46,
+        "1M": -7.86,
+        "6M": -8.69,
+        "1Y": -33.73,
+        "5Y": -65.83,
+        "All": 960.57
       }
     },
     {
       "symbol": "INTC",
       "name": "Intel",
       "kind": "stock",
-      "price": 55.48,
-      "change": -3.03,
-      "changePct": -5.18,
+      "price": 55.64,
+      "change": -2.87,
+      "changePct": -4.91,
       "perf": {
-        "1W": -5.92,
-        "1M": -0.09,
-        "6M": -39.49,
-        "1Y": 43.2,
-        "5Y": 8.99,
-        "All": 349.03
+        "1W": -5.52,
+        "1M": 0.33,
+        "6M": -39.23,
+        "1Y": 43.8,
+        "5Y": 9.45,
+        "All": 350.93
       }
     },
     {
       "symbol": "DIS",
       "name": "Walt Disney",
       "kind": "stock",
-      "price": 132.76,
-      "change": 2.73,
-      "changePct": 2.1
+      "price": 132.94,
+      "change": 2.91,
+      "changePct": 2.24
     },
     {
       "symbol": "BA",
       "name": "Boeing",
       "kind": "stock",
-      "price": 164.23,
-      "change": -5.26,
-      "changePct": -3.1,
+      "price": 164.99,
+      "change": -4.5,
+      "changePct": -2.65,
       "perf": {
-        "1W": -3.14,
-        "1M": -2.86,
-        "6M": -19.19,
-        "1Y": -12.98,
-        "5Y": -18.8,
-        "All": 348.77
+        "1W": -2.65,
+        "1M": -2.37,
+        "6M": -18.79,
+        "1Y": -12.54,
+        "5Y": -18.39,
+        "All": 351.02
       }
     },
     {
       "symbol": "PLTR",
       "name": "Palantir",
       "kind": "stock",
-      "price": 176.58,
-      "change": -1.34,
-      "changePct": -0.75,
+      "price": 177.56,
+      "change": -0.36,
+      "changePct": -0.2,
       "perf": {
-        "1W": 3.36,
-        "1M": 12.74,
-        "6M": 39.28,
-        "1Y": 4.08,
-        "5Y": 836.94,
-        "All": 1845.61
+        "1W": 4,
+        "1M": 13.44,
+        "6M": 40.15,
+        "1Y": 4.73,
+        "5Y": 842.77,
+        "All": 1857.71
       }
     },
     {
       "symbol": "UBER",
       "name": "Uber",
       "kind": "stock",
-      "price": 63.91,
-      "change": -0.65,
-      "changePct": -1.01,
+      "price": 63.86,
+      "change": -0.7,
+      "changePct": -1.08,
       "perf": {
-        "1W": -2.97,
-        "1M": -4.57,
-        "6M": -4.12,
-        "1Y": -25.08,
-        "5Y": 74.49,
-        "All": 57.27
+        "1W": -2.99,
+        "1M": -4.59,
+        "6M": -4.14,
+        "1Y": -25.09,
+        "5Y": 74.46,
+        "All": 57.25
       }
     },
     {
       "symbol": "NKE",
       "name": "Nike",
       "kind": "stock",
-      "price": 34.41,
-      "change": -0.33,
-      "changePct": -0.95,
+      "price": 34.19,
+      "change": -0.55,
+      "changePct": -1.58,
       "perf": {
-        "1W": -5.13,
-        "1M": -8.75,
-        "6M": -15.19,
-        "1Y": -44.07,
-        "5Y": -79.2,
-        "All": 241.72
+        "1W": -5.59,
+        "1M": -9.2,
+        "6M": -15.61,
+        "1Y": -44.34,
+        "5Y": -79.31,
+        "All": 240.05
       }
     },
     {
       "symbol": "SAP",
       "name": "SAP",
       "kind": "stock",
-      "price": 205.38,
-      "change": 0.92,
+      "price": 205.39,
+      "change": 0.93,
       "changePct": 0.45,
       "perf": {
         "1W": -1.05,
@@ -560,9 +560,9 @@
       "symbol": "ASML",
       "name": "ASML",
       "kind": "stock",
-      "price": 1328.8,
-      "change": 5.45,
-      "changePct": 0.41,
+      "price": 1333.57,
+      "change": 10.22,
+      "changePct": 0.77,
       "perf": {
         "1W": 0.61,
         "1M": -4.1,
@@ -576,97 +576,97 @@
       "symbol": "NVO",
       "name": "Novo Nordisk",
       "kind": "stock",
-      "price": 40.87,
-      "change": -0.36,
-      "changePct": -0.87
+      "price": 40.91,
+      "change": -0.32,
+      "changePct": -0.78
     },
     {
       "symbol": "TSM",
       "name": "Taiwan Semiconductor",
       "kind": "stock",
-      "price": 339.89,
-      "change": -18.52,
-      "changePct": -5.17
+      "price": 340.8,
+      "change": -17.61,
+      "changePct": -4.91
     },
     {
       "symbol": "SPY",
       "name": "SPDR S&P 500",
       "kind": "etf",
-      "price": 719.66,
-      "change": -8.42,
-      "changePct": -1.16
+      "price": 721.14,
+      "change": -6.94,
+      "changePct": -0.95
     },
     {
       "symbol": "VOO",
       "name": "Vanguard S&P 500",
       "kind": "etf",
-      "price": 661.54,
-      "change": -7.83,
-      "changePct": -1.17
+      "price": 662.89,
+      "change": -6.48,
+      "changePct": -0.97
     },
     {
       "symbol": "QQQ",
       "name": "Invesco QQQ (Nasdaq-100)",
       "kind": "etf",
-      "price": 642.5,
-      "change": -11.91,
-      "changePct": -1.82
+      "price": 644.16,
+      "change": -10.25,
+      "changePct": -1.57
     },
     {
       "symbol": "VTI",
       "name": "Vanguard Total Stock Market",
       "kind": "etf",
-      "price": 355.5,
-      "change": -4.4,
-      "changePct": -1.22
+      "price": 356.1,
+      "change": -3.8,
+      "changePct": -1.06
     },
     {
       "symbol": "VT",
       "name": "Vanguard Total World Stock",
       "kind": "etf",
-      "price": 149.42,
-      "change": -1.44,
-      "changePct": -0.95
+      "price": 149.58,
+      "change": -1.28,
+      "changePct": -0.85
     },
     {
       "symbol": "IWM",
       "name": "iShares Russell 2000",
       "kind": "etf",
-      "price": 270.96,
-      "change": -4.84,
-      "changePct": -1.75
+      "price": 271.44,
+      "change": -4.36,
+      "changePct": -1.58
     },
     {
       "symbol": "DIA",
       "name": "SPDR Dow Jones Industrial",
       "kind": "etf",
-      "price": 503.92,
-      "change": -3.64,
-      "changePct": -0.72
+      "price": 504.42,
+      "change": -3.14,
+      "changePct": -0.62
     },
     {
       "symbol": "VEA",
       "name": "Vanguard Developed Markets",
       "kind": "etf",
-      "price": 67.74,
-      "change": -0.19,
-      "changePct": -0.28
+      "price": 67.79,
+      "change": -0.14,
+      "changePct": -0.21
     },
     {
       "symbol": "VWO",
       "name": "Vanguard Emerging Markets",
       "kind": "etf",
-      "price": 53.45,
-      "change": -0.79,
-      "changePct": -1.46
+      "price": 53.48,
+      "change": -0.76,
+      "changePct": -1.4
     },
     {
       "symbol": "EFA",
       "name": "iShares MSCI EAFE",
       "kind": "etf",
-      "price": 101.56,
-      "change": 0,
-      "changePct": 0
+      "price": 101.52,
+      "change": -0.04,
+      "changePct": -0.04
     },
     {
       "symbol": "EWG",
@@ -680,31 +680,31 @@
       "symbol": "VGK",
       "name": "Vanguard FTSE Europe",
       "kind": "etf",
-      "price": 86.87,
-      "change": 0.62,
-      "changePct": 0.72
+      "price": 86.86,
+      "change": 0.61,
+      "changePct": 0.71
     },
     {
       "symbol": "GLD",
       "name": "SPDR Gold Shares",
       "kind": "etf",
-      "price": 345.72,
-      "change": -1.19,
-      "changePct": -0.34
+      "price": 346.38,
+      "change": -0.53,
+      "changePct": -0.15
     },
     {
       "symbol": "SLV",
       "name": "iShares Silver Trust",
       "kind": "etf",
-      "price": 40.83,
-      "change": -0.89,
-      "changePct": -2.13,
+      "price": 40.89,
+      "change": -0.83,
+      "changePct": -1.99,
       "perf": {
-        "1W": 5.34,
-        "1M": -10.65,
-        "6M": -29.39,
-        "1Y": -17.35,
-        "All": 52.75
+        "1W": 5.43,
+        "1M": -10.57,
+        "6M": -29.33,
+        "1Y": -17.27,
+        "All": 52.89
       }
     },
     {
@@ -719,73 +719,73 @@
       "symbol": "XLK",
       "name": "Technology Select Sector",
       "kind": "etf",
-      "price": 156.54,
-      "change": -4.27,
-      "changePct": -2.66
+      "price": 157.23,
+      "change": -3.58,
+      "changePct": -2.23
     },
     {
       "symbol": "XLF",
       "name": "Financial Select Sector",
       "kind": "etf",
-      "price": 56.29,
-      "change": -0.16,
-      "changePct": -0.28
+      "price": 56.25,
+      "change": -0.2,
+      "changePct": -0.35
     },
     {
       "symbol": "XLE",
       "name": "Energy Select Sector",
       "kind": "etf",
-      "price": 62.61,
-      "change": -0.3,
-      "changePct": -0.48
+      "price": 62.49,
+      "change": -0.42,
+      "changePct": -0.67
     },
     {
       "symbol": "XLV",
       "name": "Health Care Select Sector",
       "kind": "etf",
-      "price": 185.15,
-      "change": -0.23,
-      "changePct": -0.12
+      "price": 185.34,
+      "change": -0.04,
+      "changePct": -0.02
     },
     {
       "symbol": "SMH",
       "name": "VanEck Semiconductor",
       "kind": "etf",
-      "price": 421.83,
-      "change": -18.96,
-      "changePct": -4.3
+      "price": 423.32,
+      "change": -17.47,
+      "changePct": -3.96
     },
     {
       "symbol": "ARKK",
       "name": "ARK Innovation",
       "kind": "etf",
-      "price": 70.05,
-      "change": -1.94,
-      "changePct": -2.69
+      "price": 70.2,
+      "change": -1.79,
+      "changePct": -2.49
     },
     {
       "symbol": "SCHD",
       "name": "Schwab US Dividend Equity",
       "kind": "etf",
-      "price": 35.49,
-      "change": -0.22,
-      "changePct": -0.62
+      "price": 35.47,
+      "change": -0.24,
+      "changePct": -0.67
     },
     {
       "symbol": "ICLN",
       "name": "iShares Global Clean Energy",
       "kind": "etf",
-      "price": 14.8,
-      "change": -0.37,
-      "changePct": -2.44
+      "price": 14.81,
+      "change": -0.36,
+      "changePct": -2.37
     },
     {
       "symbol": "IBIT",
       "name": "iShares Bitcoin Trust",
       "kind": "etf",
-      "price": 26.92,
-      "change": -0.63,
-      "changePct": -2.29
+      "price": 26.96,
+      "change": -0.59,
+      "changePct": -2.14
     }
   ],
   "lsSources": {
