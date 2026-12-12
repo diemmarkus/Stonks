@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-12T00:15:47.783Z",
+  "updatedAt": "2026-12-12T00:17:14.279Z",
   "source": "onvista",
   "byIsin": {
     "XFC000A2YY6Q": {
@@ -9,9 +9,9 @@
       "tv": "COINBASE:BTCEUR",
       "venue": "CoinGecko",
       "currency": "EUR",
-      "price": 43641,
-      "change": 24.719204,
-      "changePct": 0.06
+      "price": 43711,
+      "change": 147.567037,
+      "changePct": 0.34
     },
     "XFC000A2YY6X": {
       "isin": "XFC000A2YY6X",
@@ -20,9 +20,9 @@
       "tv": "COINBASE:ETHEUR",
       "venue": "CoinGecko",
       "currency": "EUR",
-      "price": 1344.35,
-      "change": -2.36313,
-      "changePct": -0.18
+      "price": 1345.02,
+      "change": -1.342603,
+      "changePct": -0.1
     },
     "XFC000A402EM": {
       "isin": "XFC000A402EM",
@@ -31,9 +31,9 @@
       "tv": "COINBASE:ADAEUR",
       "venue": "CoinGecko",
       "currency": "EUR",
-      "price": 0.116115,
-      "change": 0.000825,
-      "changePct": 0.72
+      "price": 0.116087,
+      "change": 0.000794,
+      "changePct": 0.69
     },
     "XFC000A402FC": {
       "isin": "XFC000A402FC",
@@ -42,9 +42,9 @@
       "tv": "COINBASE:SOLEUR",
       "venue": "CoinGecko",
       "currency": "EUR",
-      "price": 53.1,
-      "change": -0.729713,
-      "changePct": -1.36
+      "price": 53.19,
+      "change": -0.648663,
+      "changePct": -1.2
     },
     "XFC000A402FE": {
       "isin": "XFC000A402FE",
@@ -53,9 +53,9 @@
       "tv": "COINBASE:XRPEUR",
       "venue": "CoinGecko",
       "currency": "EUR",
-      "price": 0.718712,
-      "change": -0.004566,
-      "changePct": -0.63
+      "price": 0.719216,
+      "change": -0.004354,
+      "changePct": -0.6
     },
     "XFC000A402DH": {
       "isin": "XFC000A402DH",
@@ -65,8 +65,8 @@
       "venue": "CoinGecko",
       "currency": "EUR",
       "price": 35.61,
-      "change": 2.111573,
-      "changePct": 6.3
+      "change": 2.098324,
+      "changePct": 6.26
     },
     "XFC000A3C3BH": {
       "isin": "XFC000A3C3BH",
@@ -75,9 +75,9 @@
       "tv": "COINBASE:DOTEUR",
       "venue": "CoinGecko",
       "currency": "EUR",
-      "price": 0.502903,
-      "change": 0.006987,
-      "changePct": 1.41
+      "price": 0.502928,
+      "change": 0.006592,
+      "changePct": 1.33
     },
     "XFC000A402DB": {
       "isin": "XFC000A402DB",
@@ -86,9 +86,9 @@
       "tv": "COINBASE:BCHEUR",
       "venue": "CoinGecko",
       "currency": "EUR",
-      "price": 173.92,
-      "change": 5.092472,
-      "changePct": 3.02
+      "price": 174.05,
+      "change": 5.223219,
+      "changePct": 3.09
     },
     "XFC000A402EN": {
       "isin": "XFC000A402EN",
@@ -97,9 +97,9 @@
       "tv": "COINBASE:ATOMEUR",
       "venue": "CoinGecko",
       "currency": "EUR",
-      "price": 0.9281,
-      "change": 0.006198,
-      "changePct": 0.67
+      "price": 0.927622,
+      "change": 0.006467,
+      "changePct": 0.7
     },
     "XFC000A402DD": {
       "isin": "XFC000A402DD",
@@ -108,9 +108,9 @@
       "tv": "COINBASE:DOGEEUR",
       "venue": "CoinGecko",
       "currency": "EUR",
-      "price": 0.043879,
-      "change": 0.000249,
-      "changePct": 0.57
+      "price": 0.043892,
+      "change": 0.000265,
+      "changePct": 0.61
     },
     "XFC000A3DH2J": {
       "isin": "XFC000A3DH2J",
@@ -120,7 +120,7 @@
       "venue": "CoinGecko",
       "currency": "EUR",
       "price": 5.28,
-      "change": 0.076807,
+      "change": 0.076811,
       "changePct": 1.48
     },
     "XFC000A2YY62": {
@@ -130,9 +130,9 @@
       "tv": "",
       "venue": "CoinGecko",
       "currency": "EUR",
-      "price": 0.248185,
-      "change": -0.001017,
-      "changePct": -0.41
+      "price": 0.248268,
+      "change": -0.000915,
+      "changePct": -0.37
     },
     "XFC000A402F9": {
       "isin": "XFC000A402F9",
@@ -141,9 +141,9 @@
       "tv": "COINBASE:POLEUR",
       "venue": "CoinGecko",
       "currency": "EUR",
-      "price": 0.057979,
-      "change": 0.001201,
-      "changePct": 2.12
+      "price": 0.057987,
+      "change": 0.001189,
+      "changePct": 2.09
     },
     "XFC000A402EX": {
       "isin": "XFC000A402EX",
@@ -153,8 +153,8 @@
       "venue": "CoinGecko",
       "currency": "EUR",
       "price": 6.7,
-      "change": 0.022203,
-      "changePct": 0.33
+      "change": 0.021315,
+      "changePct": 0.32
     },
     "XFC000A402EG": {
       "isin": "XFC000A402EG",
@@ -164,7 +164,7 @@
       "venue": "CoinGecko",
       "currency": "EUR",
       "price": 3.5,
-      "change": 0.036689,
+      "change": 0.036646,
       "changePct": 1.06
     },
     "XFC000A402ET": {
@@ -175,8 +175,8 @@
       "venue": "CoinGecko",
       "currency": "EUR",
       "price": 4.24,
-      "change": 0.020339,
-      "changePct": 0.48
+      "change": 0.017091,
+      "changePct": 0.4
     },
     "XFC000A2YY60": {
       "isin": "XFC000A2YY60",
@@ -185,8 +185,8 @@
       "tv": "COINBASE:XLMEUR",
       "venue": "CoinGecko",
       "currency": "EUR",
-      "price": 0.114503,
-      "change": 0.005705,
+      "price": 0.11452,
+      "change": 0.005701,
       "changePct": 5.24
     },
     "XFC000A402EL": {
@@ -196,9 +196,9 @@
       "tv": "COINBASE:AAVEEUR",
       "venue": "CoinGecko",
       "currency": "EUR",
-      "price": 81.96,
-      "change": -1.543711,
-      "changePct": -1.85
+      "price": 82.02,
+      "change": -1.568206,
+      "changePct": -1.88
     },
     "XFC000A4AJNY": {
       "isin": "XFC000A4AJNY",
@@ -207,9 +207,9 @@
       "tv": "COINBASE:COMPEUR",
       "venue": "CoinGecko",
       "currency": "EUR",
-      "price": 11.2,
-      "change": 1.271217,
-      "changePct": 12.8
+      "price": 11.23,
+      "change": 1.287755,
+      "changePct": 12.95
     },
     "XFC000A402FG": {
       "isin": "XFC000A402FG",
@@ -218,9 +218,9 @@
       "tv": "COINBASE:HBAREUR",
       "venue": "CoinGecko",
       "currency": "EUR",
-      "price": 0.043186,
-      "change": -0.000261,
-      "changePct": -0.6
+      "price": 0.043225,
+      "change": -0.000241,
+      "changePct": -0.56
     },
     "XFC000A4AJPK": {
       "isin": "XFC000A4AJPK",
@@ -229,9 +229,9 @@
       "tv": "COINBASE:SUIEUR",
       "venue": "CoinGecko",
       "currency": "EUR",
-      "price": 0.534707,
-      "change": 0.0038,
-      "changePct": 0.72
+      "price": 0.535361,
+      "change": 0.004147,
+      "changePct": 0.78
     },
     "XFC000A4AQ5D": {
       "isin": "XFC000A4AQ5D",
@@ -240,9 +240,9 @@
       "tv": "",
       "venue": "CoinGecko",
       "currency": "EUR",
-      "price": 55.54,
-      "change": -0.088927,
-      "changePct": -0.16
+      "price": 55.57,
+      "change": -0.06436,
+      "changePct": -0.12
     },
     "XFC000A402FA": {
       "isin": "XFC000A402FA",
@@ -252,8 +252,8 @@
       "venue": "CoinGecko",
       "currency": "EUR",
       "price": 2.38,
-      "change": -0.059148,
-      "changePct": -2.42
+      "change": -0.059848,
+      "changePct": -2.45
     }
   },
   "failed": [],
