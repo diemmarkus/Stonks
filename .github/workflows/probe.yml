@@ -1,0 +1,15 @@
+name: probe
+on: workflow_dispatch
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          R=https://stonks-relay.diemmarkus.workers.dev/ls
+          for id in 1045625 44039 41780 43763; do echo "days $id: $(curl -s "$R/days?instrumentId=$id&days=10" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const a=JSON.parse(s).data||[];const by={};for(const [t] of a){const d=new Date(t).toISOString().slice(0,10);by[d]=(by[d]||0)+1}console.log(a.length,JSON.stringify(by))})')"; done
+          UA="Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 Chrome/131 Safari/537.36"
+          curl -s -A "$UA" https://www.ls-tc.de/de/aktie/apple-aktie -o page.html; wc -c page.html
+          grep -o '<script[^>]*src="[^"]*"' page.html | head -20
+          for js in $(grep -o 'src="[^"]*\.js[^"]*"' page.html | sed 's/src="//;s/"$//' | head -15); do case $js in http*) u=$js;; *) u="https://www.ls-tc.de$js";; esac; curl -s -A "$UA" "$u" -o x.js; echo "== $u $(wc -c <x.js)"; grep -o '.\{120\}dataForInstrument.\{300\}' x.js | head -5; grep -o '.\{60\}quotetype.\{200\}' x.js | head -3; done
+          grep -o '.\{100\}chart.\{100\}' page.html | grep -i "period\|range\|series\|1W\|woche" | head -10
+          for q in "series=intraday,history&type=full&period=1W" "series=history&type=full&resolution=60" "series=intraday&type=full" "series=intraday&type=week" "series=intraday&type=1W" "series=history&type=intraday"; do curl -s -A "$UA" "https://www.ls-tc.de/_rpc/json/instrument/chart/dataForInstrument?instrumentId=41780&marketId=1&quotetype=mid&localeId=2&$q" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{try{const j=JSON.parse(s);for(const [k,v] of Object.entries(j.series||{})){const a=v.data||[];console.log(process.argv[1],k,a.length,a.length?new Date(a[0][0]).toISOString():"",a.length>1?((a[a.length-1][0]-a[a.length-2][0])/6e4)+"min":"")}}catch(e){console.log(process.argv[1],"bad",s.slice(0,100))}})' "$q"; done
