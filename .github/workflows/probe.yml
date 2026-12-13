@@ -1,0 +1,10 @@
+name: probe
+on: workflow_dispatch
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          R=https://stonks-relay.diemmarkus.workers.dev/ls
+          curl -s "$R/days?instrumentId=1045625&days=10" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const a=JSON.parse(s).data;let d0="";let line="";for(const [t,v] of a){const d=new Date(t+3600e3).toISOString();if(d.slice(0,10)!==d0){console.log(line);d0=d.slice(0,10);line=d0+":"}line+=` ${d.slice(11,16)}=${v}`}console.log(line)})'
+          curl -s "https://www.ls-tc.de/_rpc/json/instrument/chart/dataForInstrument?instrumentId=1045625&marketId=1&quotetype=mid&series=history&type=full&localeId=2" -A "Mozilla/5.0" | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{const a=JSON.parse(s).series.history.data.slice(-30);console.log(a.map(([t,v])=>new Date(t+3600e3).toISOString().slice(0,16)+"="+v).join(" "))})'
