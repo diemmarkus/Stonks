@@ -189,7 +189,7 @@ month empty for everything but crypto. So:
   from gettex by a few cents. onvista is used for search and as a fallback only: since Dec 2026 it
   refuses unsigned price and history requests, and we don't work around that.
 - **Intraday detail**: L&S only gives today's minutes. The relay saves each requested instrument's
-  day at 15-minute steps every evening (every day: L&S also trades at weekends; kept 40 days).
+  day at 15-minute steps every evening (every day: L&S also trades at weekends; kept a year).
   1W shows collected days by the quarter hour, 1M every two hours, other days by their close.
   Ranges longer than a day leave out Saturdays and Sundays (L&S trades then, but barely moves).
 - **Each day the same width**: line charts give every calendar day the same width and place points

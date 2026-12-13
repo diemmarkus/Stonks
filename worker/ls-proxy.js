@@ -6,11 +6,11 @@
 // It also keeps L&S's minute prices day by day, because L&S itself only has today's: every chart
 // request marks its instrument as "seen" (for 40 days, no user data), and after trading ends each
 // day (cron; L&S trades at weekends too) the relay saves the day's prices of every seen instrument, thinned to 15 minutes,
-// for 40 days. /ls/days?instrumentId=…&days=N returns them, so 1W and 1M charts keep their detail.
+// for a year (about 1.6 kB per security and day). /ls/days?instrumentId=…&days=N returns them, so 1W and 1M charts keep their detail.
 // Storage: Cloudflare KV namespace bound as INTRADAY (stonks-intraday). Prices only, nothing personal.
 const ALLOWED = ["https://diemmarkus.github.io", "http://localhost:8765"];
 const UPSTREAM = "https://www.ls-tc.de/_rpc/json/";
-const SEEN_TTL = 40 * 86400, DAY_TTL = 40 * 86400, STEP = 15 * 60e3;
+const SEEN_TTL = 40 * 86400, DAY_TTL = 366 * 86400, STEP = 15 * 60e3;
 const UA = { "User-Agent": "Mozilla/5.0 (stonks price relay)", Accept: "application/json" };
 
 const json = (body, cors, ttl = 60) =>
