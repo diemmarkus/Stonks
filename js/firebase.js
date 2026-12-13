@@ -1,6 +1,6 @@
 // Firebase setup shared by every page.
 // To upgrade the SDK, change FIREBASE_VERSION (see https://firebase.google.com/support/release-notes/js).
-import { firebaseConfig } from "./firebase-config.js?v=199";
+import { firebaseConfig } from "./firebase-config.js?v=200";
 
 const FIREBASE_VERSION = "13.3.0";
 const base = `https://www.gstatic.com/firebasejs/${FIREBASE_VERSION}`;
@@ -38,6 +38,15 @@ export async function onUser(callback) {
   if (!isConfigured) { callback(null); return () => {}; }
   const { auth, onAuthStateChanged } = await load();
   return onAuthStateChanged(auth, callback);
+}
+
+// The signed-in user's Firebase ID token (refreshed by the SDK about hourly), or null when signed out.
+// stonks' price relay only answers signed-in users (the demo's few securities aside).
+export async function idToken() {
+  if (!isConfigured) return null;
+  const { auth } = await load();
+  await auth.authStateReady?.();
+  return auth.currentUser ? auth.currentUser.getIdToken() : null;
 }
 
 // Firestore keeps a copy of your data on this device (IndexedDB), so the app opens instantly

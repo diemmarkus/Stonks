@@ -1,8 +1,9 @@
-// Lang & Schwarz (ls-tc.de) as the backup price source: when onvista refuses ("too many requests")
-// or doesn't answer, prices and charts come from L&S instead. L&S doesn't allow browser requests,
+// Lang & Schwarz (ls-tc.de), stonks' main price source (onvista: search and fallback only).
+// L&S doesn't allow browser requests,
 // so they go through stonks' own relay (worker/ls-proxy.js, address in proxy-config.js). EUR prices
 // from the L&S exchange, which trades like gettex (early morning to late evening).
-import { LS_PROXY } from "./proxy-config.js?v=199";
+import * as fb from "./firebase.js?v=200";
+import { LS_PROXY } from "./proxy-config.js?v=200";
 
 export const lsAvailable = () => Boolean(LS_PROXY);
 const IDS_KEY = "stonks-ls-ids-v1"; // ISIN → L&S instrument id, so the search runs once per security
@@ -10,7 +11,9 @@ let ids = null;
 const loadIds = () => { if (!ids) { try { ids = JSON.parse(localStorage.getItem(IDS_KEY) || "{}"); } catch { ids = {}; } } return ids; };
 
 async function get(path) {
-  const r = await fetch(`${LS_PROXY.replace(/\/$/, "")}/ls/${path}`);
+  // the relay checks who's asking: signed in → everything; signed out → only the demo's securities
+  const token = await fb.idToken?.().catch(() => null);
+  const r = await fetch(`${LS_PROXY.replace(/\/$/, "")}/ls/${path}`, token ? { headers: { Authorization: `Bearer ${token}` } } : undefined);
   if (!r.ok) throw new Error(`L&S HTTP ${r.status}`);
   return r.json();
 }

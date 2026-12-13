@@ -8,6 +8,40 @@
 // day (cron; L&S trades at weekends too) the relay saves the day's prices of every seen instrument, thinned to 15 minutes,
 // for a year (about 1.6 kB per security and day). /ls/days?instrumentId=…&days=N returns them, so 1W and 1M charts keep their detail.
 // Storage: Cloudflare KV namespace bound as INTRADAY (stonks-intraday). Prices only, nothing personal.
+// Who may ask: signed-in stonks users (a Firebase ID token for project stonks-6ec1f, checked here
+// against Google's public keys) get everything. Without one, only the demo portfolio's securities
+// (public sample data), so the relay is neither a free price feed nor tells anyone which securities
+// stonks' users look at.
+const PROJECT = "stonks-6ec1f";
+const DEMO_ISINS = ["AT0000743059", "IE00B4L5Y983", "IE00BK5BQT80", "US0378331005", "US5949181045", "US67066G1040", "US88160R1014"];
+const DEMO_IDS = ["47936", "44039", "1045625", "41780", "42026", "43763", "41933"]; // their L&S numbers
+const JWKS = "https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com";
+let keys = null, keysUntil = 0;
+async function googleKeys() {
+  if (keys && Date.now() < keysUntil) return keys;
+  const r = await fetch(JWKS, { cf: { cacheTtl: 3600 } });
+  const age = Number((r.headers.get("cache-control") || "").match(/max-age=(\d+)/)?.[1] || 3600);
+  keys = (await r.json()).keys;
+  keysUntil = Date.now() + Math.min(age, 6 * 3600) * 1000;
+  return keys;
+}
+const b64 = (s) => Uint8Array.from(atob(s.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(s.length / 4) * 4, "=")), (c) => c.charCodeAt(0));
+async function signedIn(req) {
+  const m = (req.headers.get("Authorization") || "").match(/^Bearer ([\w-]+)\.([\w-]+)\.([\w-]+)$/);
+  if (!m) return false;
+  try {
+    const head = JSON.parse(new TextDecoder().decode(b64(m[1])));
+    const body = JSON.parse(new TextDecoder().decode(b64(m[2])));
+    const now = Date.now() / 1000;
+    if (head.alg !== "RS256" || body.aud !== PROJECT || body.iss !== `https://securetoken.google.com/${PROJECT}`) return false;
+    if (!(body.exp > now) || !(body.iat < now + 300) || !body.sub) return false;
+    const jwk = (await googleKeys()).find((k) => k.kid === head.kid);
+    if (!jwk) return false;
+    const key = await crypto.subtle.importKey("jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
+    return await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, b64(m[3]), new TextEncoder().encode(`${m[1]}.${m[2]}`));
+  } catch { return false; }
+}
+
 const ALLOWED = ["https://diemmarkus.github.io", "http://localhost:8765"];
 const UPSTREAM = "https://www.ls-tc.de/_rpc/json/";
 const SEEN_TTL = 40 * 86400, DAY_TTL = 366 * 86400, STEP = 15 * 60e3;
@@ -54,6 +88,7 @@ export default {
     const cors = {
       "Access-Control-Allow-Origin": ALLOWED.includes(origin) ? origin : ALLOWED[0],
       "Access-Control-Allow-Methods": "GET, OPTIONS",
+      "Access-Control-Allow-Headers": "Authorization",
       "Access-Control-Max-Age": "86400",
       Vary: "Origin",
     };
@@ -61,6 +96,12 @@ export default {
     if (req.method !== "GET" || !url.pathname.startsWith("/ls/")) return new Response("Not found", { status: 404, headers: cors });
     const path = url.pathname.slice(4);
     const id = (url.searchParams.get("instrumentId") || "").replace(/\D/g, "");
+    const member = await signedIn(req);
+    if (!member) {
+      const q = (url.searchParams.get("q") || "").trim().toUpperCase();
+      const demo = path.endsWith("search/main") ? DEMO_ISINS.includes(q) : DEMO_IDS.includes(id);
+      if (!demo) return new Response("Sign in to stonks", { status: 401, headers: cors });
+    }
 
     // the collected days of an instrument: { data: [[t, price], …] } (15-minute steps, oldest first)
     if (path === "days") {
@@ -74,7 +115,7 @@ export default {
 
     // only the two calls stonks makes: instrument search and chart data
     if (!/^(\.lstc\/instrument\/search\/main|instrument\/chart\/dataForInstrument)$/.test(path)) return new Response("Not allowed", { status: 403, headers: cors });
-    // remember the instrument for the daily collection (one write per instrument per 8 days at most)
+    // remember the instrument for the daily collection (one write per instrument and day at most)
     if (id && env.INTRADAY) ctx.waitUntil(env.INTRADAY.get(`seen:${id}`).then((v) => (Number(v) > Date.now() - 86400e3 ? null : env.INTRADAY.put(`seen:${id}`, String(Date.now()), { expirationTtl: SEEN_TTL }))).catch(() => {}));
     const target = UPSTREAM + path + url.search;
     // intraday data for a minute, history and search for an hour
