@@ -1,0 +1,26 @@
+name: probe
+on: workflow_dispatch
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npm install --no-save --no-package-lock playwright@1 && npx playwright install --with-deps chromium
+      - run: |
+          cat > p.mjs <<'JS'
+          import { chromium } from "playwright";
+          const b = await chromium.launch(); const pg = await (await b.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+          pg.on("pageerror", (e) => console.log("ERR", e.message));
+          await pg.goto("https://diemmarkus.github.io/Stonks/"); await pg.waitForTimeout(3000);
+          await pg.click("#cta-demo"); await pg.waitForTimeout(4000);
+          await pg.goto("https://diemmarkus.github.io/Stonks/#/portfolio"); await pg.waitForTimeout(5000);
+          for (const k of [0, 2]) {
+            if (await pg.locator(".pos.is-open").count()) { await pg.locator(".pos.is-open [data-pos]").click(); await pg.waitForTimeout(500); }
+            await pg.locator("[data-pos]").nth(k).click(); await pg.waitForTimeout(5000);
+            for (const r of ["1W", "1M"]) {
+              await pg.locator(".pos.is-open").getByText(r, { exact: true }).first.click(); await pg.waitForTimeout(6000);
+              console.log("R", k, r, await pg.evaluate(() => { const o = document.querySelector(".pos.is-open"); const p = o.querySelector(".pchart svg path")?.getAttribute("d") || ""; const xs = [...p.matchAll(/[ML]([\d.]+),/g)].map((m) => +m[1]); const days = new Set(); return `${o.querySelector(".pos__head").innerText.split("\n")[0]} pts=${xs.length} mono=${xs.every((x, i) => !i || x >= xs[i - 1])} candles=${o.querySelectorAll(".pchart rect").length} :: ${(o.querySelector(".pchart")?.innerText || "").replace(/\n/g, " ").slice(0, 70)}`; }));
+            }
+          }
+          await b.close();
+          JS
+          node p.mjs
