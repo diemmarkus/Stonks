@@ -1,9 +1,9 @@
 // Our own price chart: history from onvista (stocks, ETFs, certificates) or CoinGecko (crypto),
 // drawn as an SVG area chart with range buttons and a touch/mouse crosshair.
 // Both APIs allow browser requests, so no third-party widget, logo or consent prompt is needed.
-import { CRYPTO, isCryptoCode } from "./crypto.js?v=197";
-import { ovFetch } from "./onvista.js?v=197";
-import { lsAvailable, lsRange } from "./ls.js?v=197";
+import { CRYPTO, isCryptoCode } from "./crypto.js?v=198";
+import { ovFetch } from "./onvista.js?v=198";
+import { lsAvailable, lsRange } from "./ls.js?v=198";
 
 const OV = "https://api.onvista.de/api/v1";
 const RANGES = {
@@ -612,6 +612,9 @@ function withLive(pts, live, range, key = "v") {
   const last = pts[pts.length - 1];
   if (live.t <= last.t + 60e3 || live.t > Date.now() + 5 * 60e3) return pts;
   if (range === "1D" && new Date(live.t).toDateString() !== new Date(last.t).toDateString()) return pts;
+  // at the weekend an unchanged price would only add a flat day at the end
+  const wd = new Date(live.t).getDay();
+  if (range !== "1D" && (wd === 0 || wd === 6) && Math.abs((live.value ?? live.price) - last[key]) < 1e-9) return pts;
   return [...pts, { t: live.t, [key]: live.value ?? live.price, v: live.value ?? live.price }];
 }
 

@@ -190,7 +190,8 @@ month empty for everything but crypto. So:
   refuses unsigned price and history requests, and we don't work around that.
 - **Intraday detail**: L&S only gives today's minutes. The relay saves each requested instrument's
   day at 15-minute steps every evening (every day: L&S also trades at weekends; kept 40 days).
-  1W shows collected days by the quarter hour, 1M by the hour, other days by their close.
+  1W shows collected days by the quarter hour, 1M every two hours, other days by their close.
+  Ranges longer than a day leave out Saturdays and Sundays (L&S trades then, but barely moves).
 - **Each day the same width**: line charts give every calendar day the same width and place points
   inside a day by clock time. Nights and weekends don't become flat stretches, and a day known only
   by its close sits next to days known by the quarter hour without squeezing either.
