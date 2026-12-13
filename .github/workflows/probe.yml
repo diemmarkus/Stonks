@@ -1,0 +1,22 @@
+name: probe
+on: workflow_dispatch
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - run: npm install --no-save --no-package-lock playwright@1 && npx playwright install --with-deps chromium
+      - run: |
+          R=https://stonks-relay.diemmarkus.workers.dev/ls
+          for p in "instrument/chart/dataForInstrument?instrumentId=41780&marketId=1&quotetype=mid&series=intraday&type=mini&localeId=2" "instrument/chart/dataForInstrument?instrumentId=43788&marketId=1&quotetype=mid&series=intraday&type=mini&localeId=2" ".lstc/instrument/search/main?q=DE0007164600&localeId=2" "days?instrumentId=41780&days=7" "days?instrumentId=43788&days=7"; do echo "$(curl -s -o /dev/null -w '%{http_code}' "$R/$p") $p"; done
+          echo "fake token $(curl -s -o /dev/null -w '%{http_code}' -H 'Authorization: Bearer aaa.bbb.ccc' "$R/days?instrumentId=43788&days=7")"
+          cat > p.mjs <<'JS'
+          import { chromium } from "playwright";
+          const b = await chromium.launch(); const pg = await (await b.newContext({ viewport: { width: 390, height: 844 } })).newPage();
+          pg.on("response", (r) => { if (r.url().includes("workers.dev") && r.status() !== 200) console.log("relay", r.status(), r.url().slice(40, 140)); });
+          await pg.goto("https://diemmarkus.github.io/Stonks/"); await pg.waitForTimeout(3000);
+          await pg.click("#cta-demo"); await pg.waitForTimeout(4000);
+          await pg.goto("https://diemmarkus.github.io/Stonks/#/portfolio"); await pg.waitForTimeout(6000);
+          console.log("DEMO", (await pg.locator("#view-portfolio").innerText()).replace(/\n/g, " | ").slice(0, 400));
+          await b.close();
+          JS
+          node p.mjs
