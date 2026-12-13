@@ -1,9 +1,9 @@
 // Our own price chart: history from onvista (stocks, ETFs, certificates) or CoinGecko (crypto),
 // drawn as an SVG area chart with range buttons and a touch/mouse crosshair.
 // Both APIs allow browser requests, so no third-party widget, logo or consent prompt is needed.
-import { CRYPTO, isCryptoCode } from "./crypto.js?v=196";
-import { ovFetch } from "./onvista.js?v=196";
-import { lsAvailable, lsRange } from "./ls.js?v=196";
+import { CRYPTO, isCryptoCode } from "./crypto.js?v=197";
+import { ovFetch } from "./onvista.js?v=197";
+import { lsAvailable, lsRange } from "./ls.js?v=197";
 
 const OV = "https://api.onvista.de/api/v1";
 const RANGES = {
@@ -295,6 +295,29 @@ function toCandles(pts, range) {
 // sales (as in the Latest feed). trades: [{ date: "YYYY-MM-DD", side: "buy" | "sell", qty, price, name? }].
 // slotDay(i) is the local day ("YYYY-MM-DD") of slot i (a point or a candle); a trade goes on the first
 // slot on or after its day, and only when that day is inside the chart.
+// x positions (0…1) for a line chart: every calendar day gets the same width, so nights and weekends
+// don't become flat stretches, and a day known only by its close sits next to days known by the
+// quarter hour without either being squeezed. Inside a day, points sit by clock time.
+// Daily data comes out evenly spaced, as before.
+function dayAxis(pts) {
+  const n = pts.length;
+  if (n < 2) return pts.map(() => 0);
+  const day = pts.map((p) => localDay(p.t));
+  const slots = [];
+  for (let i = 0; i < n; i++) {
+    if (i && day[i] === day[i - 1]) { slots[slots.length - 1].push(i); continue; }
+    slots.push([i]);
+  }
+  const x = new Array(n);
+  if (slots.length === 1) { const t0 = pts[0].t, t1 = pts[n - 1].t || t0 + 1; for (let i = 0; i < n; i++) x[i] = t1 > t0 ? (pts[i].t - t0) / (t1 - t0) : i / (n - 1); return x; }
+  slots.forEach((idx, k) => {
+    if (idx.length === 1) { x[idx[0]] = k + 1; return; }
+    const t0 = pts[idx[0]].t, t1 = pts[idx[idx.length - 1]].t;
+    idx.forEach((i) => { x[i] = k + 0.08 + 0.92 * (t1 > t0 ? (pts[i].t - t0) / (t1 - t0) : 1); });
+  });
+  const lo = x[0], hi = x[n - 1];
+  return x.map((v) => (hi > lo ? (v - lo) / (hi - lo) : 0));
+}
 const localDay = (t) => { const d = new Date(t); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 function placeTrades(trades, count, slotDay) {
   if (!trades?.length || !count) return [];
@@ -459,9 +482,9 @@ function draw(plot, pts, range, currency, opts = {}) {
   let lo = Math.min(...all), hi = Math.max(...all);
   if (hi === lo) { hi += hi * 0.01 || 1; lo -= lo * 0.01 || 1; }
   const t0 = pts[0].t, t1 = pts[pts.length - 1].t || t0 + 1;
-  // x follows the order of the points, not clock time: nights and weekends don't become flat stretches
   const n = pts.length - 1 || 1;
-  const xi = (i) => (i / n) * (W - padR);
+  const fx = dayAxis(pts);
+  const xi = (i) => fx[i] * (W - padR);
   const y = (v) => padT + (1 - (v - lo) / (hi - lo)) * (H - padT - padB);
   const change = ref ? vals[vals.length - 1] - ref[ref.length - 1] : vals[vals.length - 1] - vals[0];
   const pct = ref ? (ref[ref.length - 1] ? (change / ref[ref.length - 1]) * 100 : 0) : vals[0] ? (change / vals[0]) * 100 : 0;
@@ -506,8 +529,10 @@ function draw(plot, pts, range, currency, opts = {}) {
   const resting = read.innerHTML;
   const at = (clientX) => {
     const r = svg.getBoundingClientRect();
-    const i = Math.round(Math.min(1, Math.max(0, (clientX - r.left) / r.width)) * n);
-    return Math.min(i, pts.length - 1);
+    const f = Math.min(1, Math.max(0, (clientX - r.left) / r.width)) * (W / (W - padR));
+    let lo = 0, hi = pts.length - 1;
+    while (lo < hi) { const m = (lo + hi) >> 1; if (fx[m] < f) lo = m + 1; else hi = m; }
+    return lo > 0 && f - fx[lo - 1] < fx[lo] - f ? lo - 1 : lo;
   };
   const show = (e) => {
     const i = at(e.clientX), p = pts[i];

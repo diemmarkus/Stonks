@@ -2,7 +2,7 @@
 // or doesn't answer, prices and charts come from L&S instead. L&S doesn't allow browser requests,
 // so they go through stonks' own relay (worker/ls-proxy.js, address in proxy-config.js). EUR prices
 // from the L&S exchange, which trades like gettex (early morning to late evening).
-import { LS_PROXY } from "./proxy-config.js?v=196";
+import { LS_PROXY } from "./proxy-config.js?v=197";
 
 export const lsAvailable = () => Boolean(LS_PROXY);
 const IDS_KEY = "stonks-ls-ids-v1"; // ISIN → L&S instrument id, so the search runs once per security
@@ -35,14 +35,13 @@ async function lsDays(id, days) {
 }
 const viennaDay = (ms) => new Date(ms).toLocaleDateString("sv-SE", { timeZone: "Europe/Vienna" });
 
-// last price per 15 minutes (the step the relay collects in)
-const thin15 = (pts) => { const m = new Map(); for (const p of pts) m.set(Math.floor(p.t / 9e5), p); return [...m.values()]; };
+// last price per step (ms)
+const thin = (pts, step) => { const m = new Map(); for (const p of pts) m.set(Math.floor(p.t / step), p); return [...m.values()]; };
 
-// A chart range from L&S. The chart spaces points evenly, so one chart never mixes steps (a day of
-// minutes next to daily closes would squeeze the whole month into a sliver):
-// 1D = today by the minute (the last collected day before trading starts);
-// 1W = 15-minute steps once the relay has collected every day of the week, daily closes until then;
-// longer ranges = daily closes (the last one is today's latest price). from: start of the range (ms).
+// A chart range from L&S. 1D = today by the minute (the last collected day before trading starts).
+// 1W and 1M = every day the relay collected by the quarter hour (1M: by the hour), the other days by
+// their close; the chart gives each day the same width, so the two mix without squeezing.
+// Longer ranges = daily closes (the last one is today's latest price). from: start of the range (ms).
 export async function lsRange(isin, range, from) {
   const ins = await lsInstrument(isin);
   if (!ins) throw new Error(`${isin} not at L&S`);
@@ -55,12 +54,20 @@ export async function lsRange(isin, range, from) {
     return day ? last.filter((p) => viennaDay(p.t) === day) : today;
   }
   const daily = series(await chart("history"), "history").filter((p) => p.t >= from);
-  if (range !== "1W") return daily;
-  const [days, today] = await Promise.all([lsDays(ins.id, 8), chart("intraday").then((x) => series(x, "intraday")).catch(() => [])]);
-  const fine = thin15([...days, ...today].filter((p) => p.t >= from)).sort((a, b) => a.t - b.t);
-  const covered = new Set(fine.map((p) => viennaDay(p.t)));
-  const all = daily.every((p) => covered.has(viennaDay(p.t)));
-  return all && fine.length > daily.length ? fine : daily;
+  if (range !== "1W" && range !== "1M") return daily;
+  const [days, today] = await Promise.all([
+    lsDays(ins.id, range === "1W" ? 8 : 32).catch(() => []),
+    chart("intraday").then((x) => series(x, "intraday")).catch(() => []),
+  ]);
+  const fine = new Map(); // day → points
+  for (const p of thin([...days, ...today].filter((p) => p.t >= from), range === "1W" ? 9e5 : 36e5)) {
+    const d = viennaDay(p.t);
+    if (!fine.has(d)) fine.set(d, []);
+    fine.get(d).push(p);
+  }
+  const out = daily.filter((p) => !((fine.get(viennaDay(p.t))?.length ?? 0) >= 3));
+  for (const pts of fine.values()) if (pts.length >= 3) out.push(...pts);
+  return out.sort((a, b) => a.t - b.t);
 }
 
 // the latest price, today's change against yesterday's close (shaped like onvista's lookupIsin)

@@ -4,13 +4,13 @@
 // answers are cached briefly, so many phones asking for the same chart cause one request to L&S.
 //
 // It also keeps L&S's minute prices day by day, because L&S itself only has today's: every chart
-// request marks its instrument as "seen" (for 8 days, no user data), and after trading ends each
-// weekday (cron) the relay saves the day's prices of every seen instrument, thinned to 15 minutes,
+// request marks its instrument as "seen" (for 40 days, no user data), and after trading ends each
+// day (cron; L&S trades at weekends too) the relay saves the day's prices of every seen instrument, thinned to 15 minutes,
 // for 40 days. /ls/days?instrumentId=…&days=N returns them, so 1W and 1M charts keep their detail.
 // Storage: Cloudflare KV namespace bound as INTRADAY (stonks-intraday). Prices only, nothing personal.
 const ALLOWED = ["https://diemmarkus.github.io", "http://localhost:8765"];
 const UPSTREAM = "https://www.ls-tc.de/_rpc/json/";
-const SEEN_TTL = 8 * 86400, DAY_TTL = 40 * 86400, STEP = 15 * 60e3;
+const SEEN_TTL = 40 * 86400, DAY_TTL = 40 * 86400, STEP = 15 * 60e3;
 const UA = { "User-Agent": "Mozilla/5.0 (stonks price relay)", Accept: "application/json" };
 
 const json = (body, cors, ttl = 60) =>
@@ -75,7 +75,7 @@ export default {
     // only the two calls stonks makes: instrument search and chart data
     if (!/^(\.lstc\/instrument\/search\/main|instrument\/chart\/dataForInstrument)$/.test(path)) return new Response("Not allowed", { status: 403, headers: cors });
     // remember the instrument for the daily collection (one write per instrument per 8 days at most)
-    if (id && env.INTRADAY) ctx.waitUntil(env.INTRADAY.get(`seen:${id}`).then((v) => (v ? null : env.INTRADAY.put(`seen:${id}`, "1", { expirationTtl: SEEN_TTL }))).catch(() => {}));
+    if (id && env.INTRADAY) ctx.waitUntil(env.INTRADAY.get(`seen:${id}`).then((v) => (Number(v) > Date.now() - 86400e3 ? null : env.INTRADAY.put(`seen:${id}`, String(Date.now()), { expirationTtl: SEEN_TTL }))).catch(() => {}));
     const target = UPSTREAM + path + url.search;
     // intraday data for a minute, history and search for an hour
     const ttl = /series=[^&]*intraday/.test(url.search) ? 60 : 3600;

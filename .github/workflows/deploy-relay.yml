@@ -51,7 +51,7 @@ jobs:
           kv_namespaces = [{ binding = "INTRADAY", id = "$NS" }]
           [triggers]
           # after trading ends at L&S (23:00 Vienna), Monday to Friday
-          crons = ["15 22 * * 1-5"]
+          crons = ["15 22 * * *"]  # every day: L&S also trades at weekends (and Cloudflare counts weekdays from Sunday = 1)
           TOML
           sed -i 's/^          //' worker/wrangler.toml
           (cd worker && npx --yes wrangler@3 deploy 2>&1) | tee out.txt
