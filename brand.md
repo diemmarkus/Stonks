@@ -5,7 +5,13 @@ How to use all this in the app (colours, type, layout, components, copy): see [`
 ## Logo
 
 A cartoon cloth money bag ("Sack"): hot-pink body, plum-black outline, electric-cyan neck band,
-and the double-bar dollar sign on the front.
+and the double-bar dollar sign on the front. Since 2026-12-13 it sits on the ground: a full belly that is
+widest low down, a flattened base with a darker band, and a soft contact shadow. Above the band the
+cloth opens into three soft, rounded flaps (middle one up, the sides drooping out) with two fold lines.
+One long shine on the left plus a small speckle inside it; the right side and base are shaded.
+
+- `favicon.svg` is the same bag for tab sizes: thicker outline, no shadow, speckle, folds or tip shine.
+- `img/bag-sad.svg` is the same bag for error states: flaps drooping, tilted, X eyes, frown and a cyan tear.
 
 - `img/logo.svg`: full logo, transparent background
 - `img/dollar.svg`: the double-bar dollar on its own (single color, use as a CSS mask)
@@ -37,7 +43,7 @@ Hot pink is the main highlight, electric cyan the second. Gains are neon mint, l
 | Electric cyan | `#3CCBF4` | `--accent-2`, `--stocks` | Second highlight: text selection, logo neck band, stock tag and allocation, buy list rule |
 | (ETFs) | `#FF2E88` | `--etfs` | ETF tag and allocation use the pink |
 
-Logo colors: pink `#FF2E88`, pink shade `#B3175A`, pink highlight `#FF9CC8`, outline and $ `#151117`, neck band `#3CCBF4`.
+Logo colors: pink `#FF2E88`, pink shade `#C7176A`, pink highlight `#FFA9CF`, outline and $ `#151117`, neck band `#3CCBF4`, ground shadow black at 30 %.
 
 Type on the site: **Manrope** for titles and the wordmark (`--display`; Light 300 for big titles, Regular 400 for small ones, no italics), Inter Tight (UI, body), JetBrains Mono (numbers). All self-hosted under `fonts/`.
 
@@ -53,7 +59,7 @@ never used for categories, so a slice never reads as up or down.
 
 | File | Size | Purpose |
 |---|---|---|
-| `favicon.ico` | 16, 32, 48 | Classic browsers; simplified bag with thicker lines |
+| `favicon.ico` | 16, 32, 48 | Classic browsers; rendered from `favicon.svg` |
 | `favicon.svg` | vector | Modern browser tabs |
 | `favicon-96x96.png` | 96 | Fallback PNG |
 | `apple-touch-icon.png` | 180 | iOS home screen (plum-black background) |
