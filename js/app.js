@@ -1,7 +1,7 @@
-import { isConfigured, signIn, signOutUser, onUser, clearLocalData } from "./firebase.js?v=201";
-import { legalDoc } from "./legal.js?v=201";
-import { isCryptoCode } from "./crypto.js?v=201";
-import { renderOverview2 } from "./overview2.js?v=201";
+import { isConfigured, signIn, signOutUser, onUser, clearLocalData } from "./firebase.js?v=202";
+import { legalDoc } from "./legal.js?v=202";
+import { isCryptoCode } from "./crypto.js?v=202";
+import { renderOverview2 } from "./overview2.js?v=202";
 
 const $ = (id) => document.getElementById(id);
 const fmt2 = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -59,7 +59,7 @@ const state = {
 };
 
 // Real Firestore store, or the in-memory demo portfolio (nothing saved, safe to show friends).
-const loadStore = () => (state.demo ? import("./demo-store.js?v=201") : import("./store.js?v=201"));
+const loadStore = () => (state.demo ? import("./demo-store.js?v=202") : import("./store.js?v=202"));
 const DEMO_USER = { uid: "demo", displayName: "Demo portfolio", email: "Sample data · nothing is saved", photoURL: "img/logo.svg", isDemo: true };
 
 /* ---------- toast ---------- */
@@ -200,16 +200,16 @@ function lookupLive(isin) {
   if ((known && !known.stale) || !isValidId(isin)) return Promise.resolve(known || null);
   {
     const lookup = isCryptoCode(isin)
-      ? import("./crypto.js?v=201").then(({ lookupCrypto }) => lookupCrypto([isin])).then((r) => r[isin] || null)
+      ? import("./crypto.js?v=202").then(({ lookupCrypto }) => lookupCrypto([isin])).then((r) => r[isin] || null)
       // Lang & Schwarz first (onvista stopped serving prices to other apps on 4 Dec 2026), onvista
       // as the fallback; L&S names are short codes, so the name and type we already know are kept
-      : import("./ls.js?v=201").then(({ lsAvailable, lsQuote }) => (lsAvailable() ? lsQuote(isin).catch(() => null) : null))
+      : import("./ls.js?v=202").then(({ lsAvailable, lsQuote }) => (lsAvailable() ? lsQuote(isin).catch(() => null) : null))
         .then((l) => {
           if (!l) return null;
           const h = (state.holdings || []).find((x) => x.isin === isin);
           return { ...l, name: known?.name || h?.name || l.name, type: known?.type || h?.type || l.type, kind: known?.kind, ov: known?.ov };
         })
-        .then((q) => q || import("./onvista.js?v=201").then(({ lookupIsin }) => lookupIsin(isin, {}, known?.kind ? { kind: known.kind, name: known.name } : null)));
+        .then((q) => q || import("./onvista.js?v=202").then(({ lookupIsin }) => lookupIsin(isin, {}, known?.kind ? { kind: known.kind, name: known.name } : null)));
     liveTried.set(isin, lookup
       .then((q) => {
         if (q) {
@@ -1007,6 +1007,8 @@ document.addEventListener("click", (e) => {
   li.classList.add("is-open");
   head.setAttribute("aria-expanded", "true");
   li.querySelector(".pos__body").hidden = false;
+  // bring the opened position's title to the top (after the one folded above it has shrunk)
+  requestAnimationFrame(() => li.scrollIntoView({ block: "start", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" }));
   fillPosChart(key);
   fillPosRating(key);
   // the full list (all NYSE + Nasdaq) is loaded on demand
@@ -1183,13 +1185,13 @@ function pickResult(isin) {
 async function runSearch(text) {
   const mine = ++searchToken;
   const q = text.trim().toLowerCase();
-  const { CRYPTO } = await import("./crypto.js?v=201");
+  const { CRYPTO } = await import("./crypto.js?v=202");
   const coins = Object.entries(CRYPTO)
     .filter(([, c]) => c.name.toLowerCase().includes(q) || c.ticker.toLowerCase() === q)
     .map(([code, c]) => ({ isin: code, name: `${c.name} (${c.ticker})`, type: "crypto" }));
   let found = [];
   try {
-    const { searchInstruments } = await import("./onvista.js?v=201");
+    const { searchInstruments } = await import("./onvista.js?v=202");
     found = await searchInstruments(text.trim());
   } catch (e) { console.warn("Search failed", e); }
   if (mine !== searchToken) return;
@@ -1378,10 +1380,10 @@ async function importFiles(files) {
         const pdf = /\.pdf$/i.test(file.name) || file.type === "application/pdf" || new TextDecoder().decode(buf.slice(0, 5)) === "%PDF-";
         let r;
         if (pdf) {
-          const { pdfLines, parseFlatexPdf } = await import("./import-pdf.js?v=201");
+          const { pdfLines, parseFlatexPdf } = await import("./import-pdf.js?v=202");
           r = parseFlatexPdf(await pdfLines(buf));
         } else {
-          const { decode, parseTrades } = await import("./import-csv.js?v=201");
+          const { decode, parseTrades } = await import("./import-csv.js?v=202");
           r = parseTrades(decode(buf));
         }
         trades.push(...r.trades); skipped.push(...r.skipped);
@@ -1733,7 +1735,7 @@ function placeDeskChart(body, kept) {
   node.dataset.sig = sig;
   node.innerHTML = `<div class="pos__chart"></div>`;
   hero.after(node);
-  import("./chart.js?v=201").then(({ mountPortfolioChart }) => mountPortfolioChart(node.querySelector(".pos__chart"), { positions, trades: tradesOf(null, true), live: liveTotal() }));
+  import("./chart.js?v=202").then(({ mountPortfolioChart }) => mountPortfolioChart(node.querySelector(".pos__chart"), { positions, trades: tradesOf(null, true), live: liveTotal() }));
 }
 // the portfolio's value right now, stamped with the newest price time (the chart's last point)
 function liveTotal() {
@@ -1750,7 +1752,7 @@ function togglePortfolioChart() {
     node.className = "inline inline--total";
     node.innerHTML = `<div class="pos__chart"></div>`;
     const positions = portfolioChartPositions();
-    import("./chart.js?v=201").then(({ mountPortfolioChart }) => mountPortfolioChart(node.querySelector(".pos__chart"), { positions, trades: tradesOf(null, true), live: liveTotal() }));
+    import("./chart.js?v=202").then(({ mountPortfolioChart }) => mountPortfolioChart(node.querySelector(".pos__chart"), { positions, trades: tradesOf(null, true), live: liveTotal() }));
     return node;
   });
 }
@@ -1765,7 +1767,7 @@ function openPortfolioChartSheetUnused() {
   pill.hidden = false;
   pill.className = `pill ${dir(t.day)}`;
   pill.textContent = `${fmtEurSigned(t.day)} · ${fmtPct(t.dayPct)}`;
-  import("./chart.js?v=201").then(({ mountPortfolioChart }) => mountPortfolioChart($("sheet-chart"), { positions: [...byKey.values()], trades: tradesOf(null, true), live: liveTotal() }));
+  import("./chart.js?v=202").then(({ mountPortfolioChart }) => mountPortfolioChart($("sheet-chart"), { positions: [...byKey.values()], trades: tradesOf(null, true), live: liveTotal() }));
   lastFocus = document.activeElement;
   sheet.hidden = false;
   document.body.classList.add("sheet-open");
@@ -1779,7 +1781,14 @@ document.addEventListener("keydown", (e) => {
 
 // Our own chart (js/chart.js): onvista history for securities, CoinGecko for crypto.
 async function mountChart(host, id, currency, venue, hint, credit = true) {
-  const { mountPriceChart } = await import("./chart.js?v=201");
+  const { mountPriceChart } = await import("./chart.js?v=202");
+  // onvista no longer serves history (Dec 2026), so a US ticker would only ever show the sad bag:
+  // when the watchlist knows its ISIN, chart it from Lang & Schwarz in euros instead.
+  const lsIsin = currency === "USD" ? state.market?.lsSources?.[id]?.isin : null;
+  if (lsIsin) {
+    const { lsAvailable } = await import("./ls.js?v=202");
+    if (lsAvailable()) { id = lsIsin; currency = "EUR"; venue = undefined; hint = undefined; }
+  }
   // the latest price we show above the chart is its last point (history lags behind it)
   const q = currency === "EUR" ? quoteFor(id) : null;
   const live = q?.price && q.time ? { price: q.price, t: Date.parse(q.time) } : null;
@@ -1884,7 +1893,7 @@ function ov2Ctx(rows, t, pos) {
     stamp: state.pricesAt ? stampOf(state.pricesAt) : "", events: ov2Events(pos),
     // the map over 1W … All: each position's price change over that range (onvista / CoinGecko history)
     mapChanges: async (list, range) => {
-      const { changesOver } = await import("./chart.js?v=201");
+      const { changesOver } = await import("./chart.js?v=202");
       return changesOver(list.map((p) => {
         const q = p.isin ? null : state.prices.get(p.key);
         return { key: p.key, id: p.isin || p.key, currency: p.isin ? "EUR" : "USD", venue: p.isin ? state.venues[p.isin] : undefined, known: ovKnown(p.isin), live: p.isin ? quoteFor(p.isin)?.price : undefined, hint: p.isin ? undefined : { name: q?.name, price: q?.price } };
@@ -1892,7 +1901,7 @@ function ov2Ctx(rows, t, pos) {
     },
     // month by month (or quarter / year): price change per calendar period
     monthChanges: async (list, opts) => {
-      const { periodChanges } = await import("./chart.js?v=201");
+      const { periodChanges } = await import("./chart.js?v=202");
       return periodChanges(list.map((p) => {
         const q = p.isin ? null : state.prices.get(p.key);
         return { key: p.key, id: p.isin || p.key, currency: p.isin ? "EUR" : "USD", venue: p.isin ? state.venues[p.isin] : undefined, known: ovKnown(p.isin), live: p.isin ? quoteFor(p.isin)?.price : undefined, hint: p.isin ? undefined : { name: q?.name, price: q?.price } };
@@ -1940,7 +1949,7 @@ function yearsCard(rows) {
   if (yearsState.sig !== sig && !yearsState.loading) {
     yearsState.loading = true;
     const positions = portfolioChartPositions();
-    track(import("./chart.js?v=201").then(({ portfolioYears }) => portfolioYears(positions))
+    track(import("./chart.js?v=202").then(({ portfolioYears }) => portfolioYears(positions))
       .then((d) => { yearsState.data = d; yearsState.sig = sig; })
       .catch((e) => { console.warn("Year by year failed", e); yearsState.sig = sig; yearsState.data = null; })
       .finally(() => { yearsState.loading = false; renderCurrent(); }));
@@ -2168,9 +2177,10 @@ function toggleRowChart(row) {
     node.innerHTML = `<div class="pos__chart"></div>`;
     const host = node.querySelector(".pos__chart");
     const isin = row.dataset.isin, other = row.dataset.otherIsin, q = state.prices.get(sym);
+    // an ISIN goes to Lang & Schwarz; a bare US ticker only to onvista, which no longer answers
     if (isin) mountChart(host, isin, "EUR", state.venues[isin]);
-    else if (q) mountChart(host, sym, "USD", undefined, { name: q.name, price: q.price });
     else if (other) mountChart(host, other, "EUR");
+    else if (q) mountChart(host, sym, "USD", undefined, { name: q.name, price: q.price });
     else mountChart(host, sym, "USD", undefined, { name: row.dataset.name || sym });
     return node;
   });
@@ -2660,7 +2670,7 @@ function showCachedUser(user) {
 
 /* Demo portfolio: a sample portfolio in memory, to show the app without your own holdings. */
 async function enterDemo() {
-  const { resetDemo } = await import("./demo-store.js?v=201");
+  const { resetDemo } = await import("./demo-store.js?v=202");
   resetDemo();
   state.demo = true;
   state.names = {};

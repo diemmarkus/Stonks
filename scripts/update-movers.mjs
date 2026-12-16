@@ -6,7 +6,7 @@
 //   node scripts/update-movers.mjs --sample      (writes made-up demo data)
 
 import { writeFile, mkdir } from "node:fs/promises";
-import { STOCKS, ETFS } from "./watchlist.mjs";
+import { STOCKS, ETFS, ISINS } from "./watchlist.mjs";
 
 const OUT = new URL("../data/movers.json", import.meta.url);
 const TOP_N = 3;
@@ -74,6 +74,12 @@ const getJson = async (url) => {
 // The L&S instrument per ticker is found by name once and cached (lsSources).
 const LS = "https://www.ls-tc.de/_rpc/json/";
 async function lsSource(symbol, name) {
+  const isin = ISINS[symbol];
+  if (isin) {
+    const hits = await getJson(`${LS}.lstc/instrument/search/main?q=${isin}&localeId=2`).catch(() => []);
+    const hit = (Array.isArray(hits) ? hits : []).find((h) => h.isin === isin);
+    if (hit) return { id: hit.instrumentId || hit.id, isin };
+  }
   const first = (s) => (s || "").toUpperCase().replace(/[^A-Z0-9 ]/g, " ").trim().split(/\s+/)[0] || "";
   for (const q of [name, symbol]) {
     if (!q) continue;

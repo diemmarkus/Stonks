@@ -365,6 +365,8 @@ body.sheet-open { overflow: hidden; }
 
 /* ---------- portfolio: buys folded per ISIN ---------- */
 .holdings > li:first-child .pos__head { border-top: 0; }
+/* an opened position scrolls its title to the top, clear of the status bar */
+.pos { scroll-margin-top: calc(env(safe-area-inset-top, 0px) + 12px); }
 .pos__head {
   width: 100%; grid-template-columns: 1fr auto; background: none; border: 0; border-top: 1px solid var(--line);
   text-align: left; cursor: pointer; font: inherit; -webkit-tap-highlight-color: transparent;
