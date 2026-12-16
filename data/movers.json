@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-16T22:02:12.281Z",
+  "updatedAt": "2026-12-16T22:57:58.686Z",
   "marketTime": "2026-12-16T21:00:00.000Z",
   "source": "Finnhub",
   "sample": false,
@@ -876,7 +876,14 @@
       "kind": "etf",
       "price": 156.54,
       "change": 4.54,
-      "changePct": 2.99
+      "changePct": 2.99,
+      "perf": {
+        "1W": -2.43,
+        "1M": -3.83,
+        "6M": -10.56,
+        "1Y": 18.45,
+        "All": -20.41
+      }
     },
     {
       "symbol": "XLF",
@@ -1180,6 +1187,10 @@
     "GLD": {
       "id": 3187266,
       "isin": "US78463V1070"
+    },
+    "XLK": {
+      "id": 3187338,
+      "isin": "US81369Y8030"
     }
   },
   "tracked": []
