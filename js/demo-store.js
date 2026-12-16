@@ -11,6 +11,10 @@ const daysAgo = (n) => {
 const SAMPLE = () => [
   { isin: "IE00BK5BQT80", type: "etf", name: "Vanguard FTSE All-World", quantity: 40, buyPrice: 118.4, buyDate: daysAgo(900) },
   { isin: "IE00BK5BQT80", type: "etf", name: "Vanguard FTSE All-World", quantity: 25, buyPrice: 139.9, buyDate: daysAgo(420) },
+  // a small savings plan, so the position has enough trades to fold the older ones
+  { isin: "IE00BK5BQT80", type: "etf", name: "Vanguard FTSE All-World", quantity: 2, buyPrice: 136.1, buyDate: daysAgo(90) },
+  { isin: "IE00BK5BQT80", type: "etf", name: "Vanguard FTSE All-World", quantity: 2, buyPrice: 138.7, buyDate: daysAgo(60) },
+  { isin: "IE00BK5BQT80", type: "etf", name: "Vanguard FTSE All-World", quantity: 2, buyPrice: 141.2, buyDate: daysAgo(30) },
   { isin: "IE00B4L5Y983", type: "etf", name: "iShares Core MSCI World", quantity: 60, buyPrice: 96.2, buyDate: daysAgo(700) },
   { isin: "US0378331005", type: "stock", name: "Apple", quantity: 12, buyPrice: 172.5, buyDate: daysAgo(610) },
   { isin: "US5949181045", type: "stock", name: "Microsoft", quantity: 8, buyPrice: 395, buyDate: daysAgo(380) },

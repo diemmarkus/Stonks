@@ -101,6 +101,8 @@ in big totals (`€28,413.15`).
 - **ⓘ info**: 28 px circle icon in the card head; opens a cyan-tinted note inside the card.
 - **Fold**: "N more in between ▾" centred between the top 3 and bottom 3; "Show less ▴" folds back.
   Only fold when at least 2 rows would be hidden.
+  A position's buys and sales show the newest 3, the rest behind "N earlier ▾" at the end of the
+  list (same look); it folds again whenever a position is opened.
 - **Your setup legend**: per class swatch, name, value, share of the portfolio, and its all-time
   return in mint/rose with a sign (same rule as Total return: open + realised against everything
   put in); hovering the return shows it in euros.

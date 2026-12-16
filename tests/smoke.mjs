@@ -162,6 +162,17 @@ if (await demo.isVisible()) {
   await go("#/portfolio");
   ok("demo: portfolio renders", await page.locator("#view-portfolio").isVisible());
   await shot("demo-portfolio");
+  // a position with many trades shows the newest 3; "N earlier" unfolds the rest
+  await page.locator('[data-pos="IE00BK5BQT80"]').click();
+  await page.waitForTimeout(400);
+  const lotsOf = page.locator(".pos.is-open .lots");
+  const visibleLots = async () => lotsOf.locator(".lot-row:visible").count();
+  ok("demo: older trades are folded", (await visibleLots()) === 3 && (await lotsOf.locator("[data-lots-more]").isVisible()), `${await visibleLots()} shown`);
+  await lotsOf.locator("[data-lots-more]").click();
+  ok("demo: \"N earlier\" unfolds all trades", (await visibleLots()) === (await lotsOf.locator(".lot-row").count()));
+  await shot("demo-position-trades");
+  await page.locator('[data-pos="IE00BK5BQT80"]').click();
+  await page.waitForTimeout(300);
   await page.locator("#user-btn").click();
   await page.locator("#settings-link").click();
   await page.waitForTimeout(400);

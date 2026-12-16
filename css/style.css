@@ -935,11 +935,11 @@ body.has-tabbar .toast { bottom: calc(var(--tabbar-h) + 18px + env(safe-area-ins
 @media (prefers-reduced-motion: reduce) { .ov2-live { animation: none; } }
 
 .ov2-sold { font: 600 10px/1 var(--sans); font-style: normal; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-3); margin-left: 4px; }
-.ov2-gap { padding: 2px 0; text-align: center; }
-.ov2-gap button { border: 0; background: none; cursor: pointer; padding: 8px 12px; border-radius: 999px; font: 400 11px/1.2 var(--mono); color: var(--ink-3); letter-spacing: .04em; }
-.ov2-gap button:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 5%, transparent); }
-.ov2-gap button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-.ov2-gap button::after { content: " ▾"; } .ov2-gap button[aria-expanded="true"]::after { content: " ▴"; }
+.ov2-gap, .lots__more { padding: 2px 0; text-align: center; }
+.ov2-gap button, .lots__more button { border: 0; background: none; cursor: pointer; padding: 8px 12px; border-radius: 999px; font: 400 11px/1.2 var(--mono); color: var(--ink-3); letter-spacing: .04em; }
+.ov2-gap button:hover, .lots__more button:hover { color: var(--ink); background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.ov2-gap button:focus-visible, .lots__more button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ov2-gap button::after, .lots__more button::after { content: " ▾"; } .ov2-gap button[aria-expanded="true"]::after, .lots__more button[aria-expanded="true"]::after { content: " ▴"; }
 .ov2-tile--small { padding: 5px 6px; }
 .ov2-tile__name.is-others { text-overflow: clip; }
 .ov2-asof { display: flex; align-items: center; gap: 8px; margin: 4px 0 0; }
