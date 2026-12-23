@@ -1055,3 +1055,7 @@ html.has-session #signin { visibility: hidden; }
   }
 }
 .ov2-hm__warn { display: block; margin-bottom: 6px; font-size: 12px; color: var(--ink-3); }
+/* Overview: year-end donation */
+.ov2-donate__sum { margin: 16px 0 4px; font: 300 40px/1.1 var(--display); letter-spacing: -.03em; font-variant-numeric: tabular-nums; color: var(--ink); }
+.ov2-donate__sum small { font-size: .55em; color: var(--ink-3); }
+.ov2-donate__note { margin: 10px 0 0; font-size: 12px; line-height: 1.4; color: var(--ink-3); }

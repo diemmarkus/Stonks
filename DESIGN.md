@@ -138,6 +138,10 @@ in big totals (`€28,413.15`).
   (1M), week (6M, 1Y), month (5Y), quarter or year (All), at most ~90. Body open → close, mint if it
   closed at or above its open, rose if below; a 1 px wick low → high in the same colour. Tap or hover
   a candle: a faint band marks it, the readout shows close, its % and when, with "O · H · L" under it.
+- **Year-end donation** (Overview): the add sheet's sentence with one pink pill, "Donate [5 %] of this
+  year's gain" (5 % by default, saved with your settings), the amount big in Manrope and `--ink`, and
+  "Gain since 1 January" under a hairline in mint/rose. A year that's down shows €0.00 and says so;
+  positions without a price now or at the start of the year are left out and counted in a note.
 - **Diverging bars** (What moved your money, Since you bought): centre line, mint right, rose left,
   value right-aligned in mono.
 - **Segmented choice** (settings): pill track on `--bg`, the chosen option filled `--ink` with plum

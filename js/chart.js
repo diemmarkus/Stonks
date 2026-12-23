@@ -1,9 +1,9 @@
 // Our own price chart: history from onvista (stocks, ETFs, certificates) or CoinGecko (crypto),
 // drawn as an SVG area chart with range buttons and a touch/mouse crosshair.
 // Both APIs allow browser requests, so no third-party widget, logo or consent prompt is needed.
-import { CRYPTO, isCryptoCode } from "./crypto.js?v=203";
-import { ovFetch } from "./onvista.js?v=203";
-import { lsAvailable, lsRange } from "./ls.js?v=203";
+import { CRYPTO, isCryptoCode } from "./crypto.js?v=204";
+import { ovFetch } from "./onvista.js?v=204";
+import { lsAvailable, lsRange } from "./ls.js?v=204";
 
 const OV = "https://api.onvista.de/api/v1";
 const RANGES = {
@@ -761,6 +761,28 @@ let monthEnds = null;
 const loadEnds = () => { if (!monthEnds) { try { localStorage.removeItem("stonks-month-ends-v1"); // v1 could hold one security's prices for all (fixed 4 Dec 2026)
  monthEnds = JSON.parse(localStorage.getItem(MONTH_ENDS_KEY) || "{}"); } catch { monthEnds = {}; } } return monthEnds; };
 const saveEnds = () => { try { localStorage.setItem(MONTH_ENDS_KEY, JSON.stringify(monthEnds)); } catch {} };
+
+// Each position's last price of the year before `year` (its price going into 1 January), in the
+// currency of the item. Shares the month-end prices kept on this device.
+// items: [{ key, id, currency, venue, hint, known }] → Map key → price | null (none found)
+export async function yearStartPrices(items, year) {
+  const ends = loadEnds(), month = `${year - 1}-12`, end = new Date(year, 0, 1).getTime() - 1;
+  const out = new Map();
+  let changed = false;
+  await Promise.all(items.map(async (it) => {
+    const mine = (ends[`${it.id}|${it.venue || ""}`] ||= {});
+    if (mine[month] > 0) { out.set(it.key, mine[month]); return; }
+    try {
+      const src = await resolve(it.id, it.currency, it.venue, it.hint, it.known);
+      const pts = await history(src, isCryptoCode(it.id) ? "1Y" : "5Y", true); // 1Y is too short on the last days of a year
+      const last = pts.filter((p) => p.t <= end).pop();
+      out.set(it.key, last ? last.v : null);
+      if (last) { mine[month] = last.v; changed = true; }
+    } catch { out.set(it.key, null); }
+  }));
+  if (changed) saveEnds();
+  return out;
+}
 
 // Month by month (or quarter / year): each position's price change per calendar period.
 // A period's change = its last price / the previous period's last price; the last period runs to now.

@@ -2,8 +2,8 @@
 // L&S doesn't allow browser requests,
 // so they go through stonks' own relay (worker/ls-proxy.js, address in proxy-config.js). EUR prices
 // from the L&S exchange, which trades like gettex (early morning to late evening).
-import * as fb from "./firebase.js?v=203";
-import { LS_PROXY } from "./proxy-config.js?v=203";
+import * as fb from "./firebase.js?v=204";
+import { LS_PROXY } from "./proxy-config.js?v=204";
 
 export const lsAvailable = () => Boolean(LS_PROXY);
 const IDS_KEY = "stonks-ls-ids-v1"; // ISIN → L&S instrument id, so the search runs once per security

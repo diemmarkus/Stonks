@@ -1,7 +1,7 @@
-import { isConfigured, signIn, signOutUser, onUser, clearLocalData } from "./firebase.js?v=203";
-import { legalDoc } from "./legal.js?v=203";
-import { isCryptoCode } from "./crypto.js?v=203";
-import { renderOverview2 } from "./overview2.js?v=203";
+import { isConfigured, signIn, signOutUser, onUser, clearLocalData } from "./firebase.js?v=204";
+import { legalDoc } from "./legal.js?v=204";
+import { isCryptoCode } from "./crypto.js?v=204";
+import { renderOverview2 } from "./overview2.js?v=204";
 
 const $ = (id) => document.getElementById(id);
 const fmt2 = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -53,13 +53,16 @@ const state = {
   names: {},           // your own names for positions: key (ISIN) → name
   venues: {},          // exchange to value a position with: key (ISIN) → venue name
   costMethod: "average", // cost of what you sell: "average" (moving average, default) or "fifo"
+  donationPct: 5,      // year-end donation: % of this year's gain
   holdings: null,      // null = loading
   unsubHoldings: null,
   view: null,
 };
 
+const donationPctOf = (v) => (typeof v === "number" && v >= 0 && v <= 100 ? v : 5);
+
 // Real Firestore store, or the in-memory demo portfolio (nothing saved, safe to show friends).
-const loadStore = () => (state.demo ? import("./demo-store.js?v=203") : import("./store.js?v=203"));
+const loadStore = () => (state.demo ? import("./demo-store.js?v=204") : import("./store.js?v=204"));
 const DEMO_USER = { uid: "demo", displayName: "Demo portfolio", email: "Sample data · nothing is saved", photoURL: "img/logo.svg", isDemo: true };
 
 /* ---------- toast ---------- */
@@ -144,6 +147,7 @@ function saveSession() {
     names: state.names,
     venues: state.venues,
     costMethod: state.costMethod,
+    donationPct: state.donationPct,
   });
 }
 function clearDeviceCache() {
@@ -200,16 +204,16 @@ function lookupLive(isin) {
   if ((known && !known.stale) || !isValidId(isin)) return Promise.resolve(known || null);
   {
     const lookup = isCryptoCode(isin)
-      ? import("./crypto.js?v=203").then(({ lookupCrypto }) => lookupCrypto([isin])).then((r) => r[isin] || null)
+      ? import("./crypto.js?v=204").then(({ lookupCrypto }) => lookupCrypto([isin])).then((r) => r[isin] || null)
       // Lang & Schwarz first (onvista stopped serving prices to other apps on 4 Dec 2026), onvista
       // as the fallback; L&S names are short codes, so the name and type we already know are kept
-      : import("./ls.js?v=203").then(({ lsAvailable, lsQuote }) => (lsAvailable() ? lsQuote(isin).catch(() => null) : null))
+      : import("./ls.js?v=204").then(({ lsAvailable, lsQuote }) => (lsAvailable() ? lsQuote(isin).catch(() => null) : null))
         .then((l) => {
           if (!l) return null;
           const h = (state.holdings || []).find((x) => x.isin === isin);
           return { ...l, name: known?.name || h?.name || l.name, type: known?.type || h?.type || l.type, kind: known?.kind, ov: known?.ov };
         })
-        .then((q) => q || import("./onvista.js?v=203").then(({ lookupIsin }) => lookupIsin(isin, {}, known?.kind ? { kind: known.kind, name: known.name } : null)));
+        .then((q) => q || import("./onvista.js?v=204").then(({ lookupIsin }) => lookupIsin(isin, {}, known?.kind ? { kind: known.kind, name: known.name } : null)));
     liveTried.set(isin, lookup
       .then((q) => {
         if (q) {
@@ -730,6 +734,8 @@ function allocationParts(rows, t) {
 
 function renderOverview() {
   const body = $("ov-body");
+  // don't rebuild the page under your fingers while you type the donation %; leaving the field catches up
+  if (document.activeElement?.matches?.("[data-donate-pct]")) return;
   if (state.holdings === null) { body.innerHTML = loadingState(); return; }
   if (!state.holdings.length) { body.innerHTML = emptyState(); return; }
 
@@ -762,7 +768,7 @@ function renderOverview() {
 
     <div class="ov2-cards"></div>`;
 
-  // below the head: map, money movers, setup, month by month, since you bought, latest (js/overview2.js)
+  // below the head: map, money movers, setup, month by month, since you bought, donation, latest (js/overview2.js)
   ov2 = renderOverview2(body.querySelector(".ov2-cards"), ov2Ctx(rows, t, pos));
   placeDeskChart(body, keptChart);
 }
@@ -1206,13 +1212,13 @@ function pickResult(isin) {
 async function runSearch(text) {
   const mine = ++searchToken;
   const q = text.trim().toLowerCase();
-  const { CRYPTO } = await import("./crypto.js?v=203");
+  const { CRYPTO } = await import("./crypto.js?v=204");
   const coins = Object.entries(CRYPTO)
     .filter(([, c]) => c.name.toLowerCase().includes(q) || c.ticker.toLowerCase() === q)
     .map(([code, c]) => ({ isin: code, name: `${c.name} (${c.ticker})`, type: "crypto" }));
   let found = [];
   try {
-    const { searchInstruments } = await import("./onvista.js?v=203");
+    const { searchInstruments } = await import("./onvista.js?v=204");
     found = await searchInstruments(text.trim());
   } catch (e) { console.warn("Search failed", e); }
   if (mine !== searchToken) return;
@@ -1401,10 +1407,10 @@ async function importFiles(files) {
         const pdf = /\.pdf$/i.test(file.name) || file.type === "application/pdf" || new TextDecoder().decode(buf.slice(0, 5)) === "%PDF-";
         let r;
         if (pdf) {
-          const { pdfLines, parseFlatexPdf } = await import("./import-pdf.js?v=203");
+          const { pdfLines, parseFlatexPdf } = await import("./import-pdf.js?v=204");
           r = parseFlatexPdf(await pdfLines(buf));
         } else {
-          const { decode, parseTrades } = await import("./import-csv.js?v=203");
+          const { decode, parseTrades } = await import("./import-csv.js?v=204");
           r = parseTrades(decode(buf));
         }
         trades.push(...r.trades); skipped.push(...r.skipped);
@@ -1756,7 +1762,7 @@ function placeDeskChart(body, kept) {
   node.dataset.sig = sig;
   node.innerHTML = `<div class="pos__chart"></div>`;
   hero.after(node);
-  import("./chart.js?v=203").then(({ mountPortfolioChart }) => mountPortfolioChart(node.querySelector(".pos__chart"), { positions, trades: tradesOf(null, true), live: liveTotal() }));
+  import("./chart.js?v=204").then(({ mountPortfolioChart }) => mountPortfolioChart(node.querySelector(".pos__chart"), { positions, trades: tradesOf(null, true), live: liveTotal() }));
 }
 // the portfolio's value right now, stamped with the newest price time (the chart's last point)
 function liveTotal() {
@@ -1773,7 +1779,7 @@ function togglePortfolioChart() {
     node.className = "inline inline--total";
     node.innerHTML = `<div class="pos__chart"></div>`;
     const positions = portfolioChartPositions();
-    import("./chart.js?v=203").then(({ mountPortfolioChart }) => mountPortfolioChart(node.querySelector(".pos__chart"), { positions, trades: tradesOf(null, true), live: liveTotal() }));
+    import("./chart.js?v=204").then(({ mountPortfolioChart }) => mountPortfolioChart(node.querySelector(".pos__chart"), { positions, trades: tradesOf(null, true), live: liveTotal() }));
     return node;
   });
 }
@@ -1788,7 +1794,7 @@ function openPortfolioChartSheetUnused() {
   pill.hidden = false;
   pill.className = `pill ${dir(t.day)}`;
   pill.textContent = `${fmtEurSigned(t.day)} · ${fmtPct(t.dayPct)}`;
-  import("./chart.js?v=203").then(({ mountPortfolioChart }) => mountPortfolioChart($("sheet-chart"), { positions: [...byKey.values()], trades: tradesOf(null, true), live: liveTotal() }));
+  import("./chart.js?v=204").then(({ mountPortfolioChart }) => mountPortfolioChart($("sheet-chart"), { positions: [...byKey.values()], trades: tradesOf(null, true), live: liveTotal() }));
   lastFocus = document.activeElement;
   sheet.hidden = false;
   document.body.classList.add("sheet-open");
@@ -1802,12 +1808,12 @@ document.addEventListener("keydown", (e) => {
 
 // Our own chart (js/chart.js): onvista history for securities, CoinGecko for crypto.
 async function mountChart(host, id, currency, venue, hint, credit = true) {
-  const { mountPriceChart } = await import("./chart.js?v=203");
+  const { mountPriceChart } = await import("./chart.js?v=204");
   // onvista no longer serves history (Dec 2026), so a US ticker would only ever show the sad bag:
   // when the watchlist knows its ISIN, chart it from Lang & Schwarz in euros instead.
   const lsIsin = currency === "USD" ? state.market?.lsSources?.[id]?.isin : null;
   if (lsIsin) {
-    const { lsAvailable } = await import("./ls.js?v=203");
+    const { lsAvailable } = await import("./ls.js?v=204");
     if (lsAvailable()) { id = lsIsin; currency = "EUR"; venue = undefined; hint = undefined; }
   }
   // the latest price we show above the chart is its last point (history lags behind it)
@@ -1897,6 +1903,56 @@ function ov2Events(pos) {
   if (stale) ev.push({ kind: "warn", icon: "!", when: "Now", sort: 2e12, html: `${stale} ${stale === 1 ? "position has" : "positions have"} no live price yet` });
   return ev.sort((a, b) => b.sort - a.sort);
 }
+// This year's gain in EUR: what you hold now − what you held going into 1 January − buys + sales since.
+// Undated buys count as held before this year. Positions without a price at either end are left out.
+const yearStarts = new Map(); // year | key | venue → { price, at }; a miss is tried again after 30 s
+async function yearGain(rows) {
+  const year = new Date().getFullYear(), jan1 = `${year}-01-01`, usd = state.fx.USD || 1;
+  const byKey = new Map();
+  for (const r of rows) {
+    const p = byKey.get(r.key) || { key: r.key, isin: r.isin, now: 0, value: 0, live: r.live, start: 0, flow: 0 };
+    const recent = (r.buyDate || "") >= jan1;
+    p.now += r.units; p.value += r.value;
+    if (!r.sell) { p.start += recent ? 0 : r.quantity; if (recent) p.flow += r.quantity * r.buyEur; }
+    else {
+      // only units you had count as sold (as for the realised gain)
+      const proceeds = r.realized + r.soldCost, units = r.sellPrice ? proceeds / r.sellPrice : r.quantity;
+      if (recent) p.flow -= proceeds; else p.start -= units;
+    }
+    byKey.set(r.key, p);
+  }
+  const list = [...byKey.values()].map((p) => ({ ...p, start: p.start > 1e-6 ? p.start : 0 })).filter((p) => p.now > 1e-6 || p.start || p.flow);
+  if (list.some((p) => p.now > 1e-6 && !p.live && livePending.has(p.isin))) return null; // prices on their way: drawn again then
+  const ck = (p) => `${year}|${p.key}|${state.venues[p.isin] || ""}`;
+  const need = list.filter((p) => { const c = yearStarts.get(ck(p)); return p.start && !(c && (c.price > 0 || Date.now() - c.at < 30000)); });
+  if (need.length) {
+    const { yearStartPrices } = await import("./chart.js?v=204");
+    const got = await yearStartPrices(need.map((p) => {
+      const q = p.isin ? null : state.prices.get(p.key);
+      return { key: p.key, id: p.isin || p.key, currency: p.isin ? "EUR" : "USD", venue: p.isin ? state.venues[p.isin] : undefined, known: ovKnown(p.isin), hint: p.isin ? undefined : { name: q?.name, price: q?.price } };
+    }), year);
+    for (const p of need) yearStarts.set(ck(p), { price: got.get(p.key), at: Date.now() });
+  }
+  let gain = 0, missing = 0;
+  for (const p of list) {
+    const price = p.start ? yearStarts.get(ck(p))?.price : 0;
+    if ((p.start && !(price > 0)) || (p.now > 1e-6 && !p.live)) { missing++; continue; }
+    gain += p.value - p.start * (p.isin ? price : price / usd) - p.flow;
+  }
+  return { gain, missing, counted: list.length - missing };
+}
+async function setDonationPct(pct) {
+  if (pct === state.donationPct) { renderCurrent(); return; }
+  state.donationPct = pct;
+  saveSession();
+  renderCurrent();
+  if (!state.user) return;
+  try {
+    const { setSetting } = await loadStore();
+    await setSetting(state.user.uid, "donationPct", pct);
+  } catch (e) { console.error(e); toast("Couldn't save the percentage. Please try again."); }
+}
+
 function ov2Ctx(rows, t, pos) {
   // per position: open gain + gains already taken, against everything ever put in (still held + cost of sold)
   const byKey = new Map();
@@ -1912,9 +1968,10 @@ function ov2Ctx(rows, t, pos) {
   }).filter((k) => k.base > 0.005 && (k.live || k.closed));
   return { rows, t, pos, returns, alloc: allocationParts(rows, t), esc, fmtEur, fmtEurSigned, fmtPct, dir, typeLabel,
     stamp: state.pricesAt ? stampOf(state.pricesAt) : "", events: ov2Events(pos),
+    donation: { pct: state.donationPct, save: setDonationPct, parse: parseNum, gain: () => yearGain(rows), info: infoButton("How this is worked out") },
     // the map over 1W … All: each position's price change over that range (onvista / CoinGecko history)
     mapChanges: async (list, range) => {
-      const { changesOver } = await import("./chart.js?v=203");
+      const { changesOver } = await import("./chart.js?v=204");
       return changesOver(list.map((p) => {
         const q = p.isin ? null : state.prices.get(p.key);
         return { key: p.key, id: p.isin || p.key, currency: p.isin ? "EUR" : "USD", venue: p.isin ? state.venues[p.isin] : undefined, known: ovKnown(p.isin), live: p.isin ? quoteFor(p.isin)?.price : undefined, hint: p.isin ? undefined : { name: q?.name, price: q?.price } };
@@ -1922,7 +1979,7 @@ function ov2Ctx(rows, t, pos) {
     },
     // month by month (or quarter / year): price change per calendar period
     monthChanges: async (list, opts) => {
-      const { periodChanges } = await import("./chart.js?v=203");
+      const { periodChanges } = await import("./chart.js?v=204");
       return periodChanges(list.map((p) => {
         const q = p.isin ? null : state.prices.get(p.key);
         return { key: p.key, id: p.isin || p.key, currency: p.isin ? "EUR" : "USD", venue: p.isin ? state.venues[p.isin] : undefined, known: ovKnown(p.isin), live: p.isin ? quoteFor(p.isin)?.price : undefined, hint: p.isin ? undefined : { name: q?.name, price: q?.price } };
@@ -1970,7 +2027,7 @@ function yearsCard(rows) {
   if (yearsState.sig !== sig && !yearsState.loading) {
     yearsState.loading = true;
     const positions = portfolioChartPositions();
-    track(import("./chart.js?v=203").then(({ portfolioYears }) => portfolioYears(positions))
+    track(import("./chart.js?v=204").then(({ portfolioYears }) => portfolioYears(positions))
       .then((d) => { yearsState.data = d; yearsState.sig = sig; })
       .catch((e) => { console.warn("Year by year failed", e); yearsState.sig = sig; yearsState.data = null; })
       .finally(() => { yearsState.loading = false; renderCurrent(); }));
@@ -2580,6 +2637,7 @@ async function startHoldings(uid) {
     state.names = {};
     state.venues = {};
     state.costMethod = "average";
+    state.donationPct = 5;
   }
   state.cachedUid = null;
   let gotHoldings;
@@ -2631,6 +2689,7 @@ async function startHoldings(uid) {
   try {
     state.unsubSettings = await store.watchSettings?.(uid, (s) => {
       state.costMethod = s.costMethod === "fifo" ? "fifo" : "average";
+      state.donationPct = donationPctOf(s.donationPct);
       saveSession();
       renderCurrent();
     });
@@ -2691,12 +2750,13 @@ function showCachedUser(user) {
 
 /* Demo portfolio: a sample portfolio in memory, to show the app without your own holdings. */
 async function enterDemo() {
-  const { resetDemo } = await import("./demo-store.js?v=203");
+  const { resetDemo } = await import("./demo-store.js?v=204");
   resetDemo();
   state.demo = true;
   state.names = {};
   state.venues = {};
   state.costMethod = "average";
+  state.donationPct = 5;
   applyUser(DEMO_USER);
   location.hash = "#/overview";
   toast("Demo portfolio · sample data, nothing is saved");
@@ -2706,6 +2766,7 @@ function exitDemo() {
   state.names = {};
   state.venues = {};
   state.costMethod = "average";
+  state.donationPct = 5;
   applyUser(state.realUser || null);
   location.hash = state.realUser ? "#/overview" : "#/";
 }
@@ -2756,6 +2817,7 @@ if (session?.uid && Array.isArray(session.holdings)) {
   state.names = session.names || {};
   state.venues = session.venues || {};
   state.costMethod = session.costMethod === "fifo" ? "fifo" : "average";
+  state.donationPct = donationPctOf(session.donationPct);
   showCachedUser(session.user);
 }
 renderHome();

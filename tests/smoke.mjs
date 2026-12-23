@@ -107,6 +107,12 @@ for (const kind of ["imprint", "privacy"]) {
 await go("#/");
 const demo = page.locator("#cta-demo");
 if (await demo.isVisible()) {
+  // last December's prices, as the app keeps them on the device (no network here): €100 for everything
+  await page.evaluate(() => {
+    const month = `${new Date().getFullYear() - 1}-12`;
+    const ids = ["IE00BK5BQT80", "IE00B4L5Y983", "US0378331005", "US5949181045", "US67066G1040", "AT0000743059", "XFC000A2YY6Q", "US88160R1014"];
+    localStorage.setItem("stonks-month-ends-v2", JSON.stringify(Object.fromEntries(ids.map((id) => [`${id}|`, { [month]: 100 }]))));
+  });
   await demo.click();
   await page.waitForTimeout(1500);
   ok("demo: overview renders", await page.locator("#view-overview").isVisible());
@@ -149,6 +155,25 @@ if (await demo.isVisible()) {
   ok("demo: month cell shows a readout", ((await page.locator("#ov2-months .ov2-hm__read").textContent()) || "").includes("·"));
   await page.locator("#ov2-months").scrollIntoViewIfNeeded();
   await shot("demo-months");
+  // year-end donation: 5 % of this year's gain by default, any other % on typing, kept after leaving the field
+  const don = page.locator("#ov2-donate"), pctIn = don.locator("[data-donate-pct]");
+  const eur = async (sel) => { const s = (await don.locator(sel).textContent()) || ""; return Number(s.replace(/[^\d.]/g, "")) * (s.includes("−") ? -1 : 1); };
+  const yearGain = await eur("[data-donate-gain]");
+  const gives = async (pct) => Math.abs((await eur(".ov2-donate__sum")) - Math.max(0, yearGain) * pct / 100) < 0.011;
+  ok("demo: donation defaults to 5%", (await pctIn.inputValue()) === "5" && Number.isFinite(yearGain) && yearGain !== 0 && await gives(5), `gain ${yearGain}, gives ${await eur(".ov2-donate__sum")}`);
+  await pctIn.fill("7,5");
+  ok("demo: donation follows the % while typing", await gives(7.5));
+  await pctIn.press("Enter");
+  await page.waitForTimeout(700);
+  ok("demo: donation % is kept", (await pctIn.inputValue()) === "7.5" && await gives(7.5), await pctIn.inputValue());
+  await pctIn.fill("250");
+  ok("demo: donation over 100% is refused", (await don.locator(".pill").getAttribute("aria-invalid")) === "true");
+  await pctIn.press("Enter");
+  await page.waitForTimeout(700);
+  ok("demo: donation falls back to the last good %", (await pctIn.inputValue()) === "7.5");
+  await don.scrollIntoViewIfNeeded();
+  await shot("demo-donation");
+  await don.screenshot({ path: path.join(OUT, "demo-donation-card.png") });
   // import: a flatex PDF confirmation (made-up sample, two orders) is read in the browser
   await go("#/add");
   await page.locator("#f-file").setInputFiles(path.join(ROOT, "tests", "fixtures", "flatex-sample.pdf"));

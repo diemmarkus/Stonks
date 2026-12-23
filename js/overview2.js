@@ -130,7 +130,7 @@ function watchRows(grid) {
 }
 
 export function renderOverview2(body, ctx) {
-  const { rows, t, pos, returns, alloc, esc, fmtEur, fmtEurSigned, fmtPct, dir, stamp, events, typeLabel, mapChanges, monthChanges, heldIn, firstBuy } = ctx;
+  const { rows, t, pos, returns, alloc, esc, fmtEur, fmtEurSigned, fmtPct, dir, stamp, events, typeLabel, mapChanges, monthChanges, heldIn, firstBuy, donation } = ctx;
   const live = pos.filter((p) => p.live);
   const share = (v) => (t.value ? (v / t.value) * 100 : 0);
   const [whole, cents] = new Intl.NumberFormat("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(t.value).split(".");
@@ -229,6 +229,19 @@ export function renderOverview2(body, ctx) {
       <div class="card__head"><h3 class="card__title">Since you bought</h3></div>
       <ol class="ov2-bars">${retRows}</ol>
     </article>` : ""}
+
+    <article class="card panel ov2-card" id="ov2-donate">
+      <div class="card__head"><h3 class="card__title">Year-end donation</h3><span class="card__side">${donation.info.btn}</span></div>
+      <p class="info__text" id="${donation.info.id}" hidden>This year's gain is what your holdings are worth now, minus what they were worth going into 1 January, minus what you bought and plus what you sold since. It includes gains you haven't sold yet. Dividends, fees and tax aren't counted.</p>
+      <p class="sentence">
+        <span class="sw">Donate</span>
+        <label class="pill"><input data-donate-pct inputmode="decimal" enterkeyhint="done" autocomplete="off" maxlength="5" aria-label="Percent of this year's gain to donate" value="${donation.pct}" /><span aria-hidden="true">%</span></label>
+        <span class="sw">of this year's gain</span>
+      </p>
+      <div class="ov2-donate__sum" aria-live="polite">…</div>
+      <div class="ov2-sum"><span>Gain since 1 January</span><b data-donate-gain>…</b></div>
+      <p class="ov2-donate__note" hidden></p>
+    </article>
 
     ${evRows ? `
     <article class="card panel ov2-card">
@@ -390,6 +403,51 @@ export function renderOverview2(body, ctx) {
     });
   }
 
+  // Year-end donation: a share of this year's gain; nothing to give when the year is down
+  function donate() {
+    const cardEl = body.querySelector("#ov2-donate"), input = cardEl.querySelector("[data-donate-pct]");
+    const sum = cardEl.querySelector(".ov2-donate__sum"), gainEl = cardEl.querySelector("[data-donate-gain]"), note = cardEl.querySelector(".ov2-donate__note");
+    let pct = donation.pct, year = null; // year: { gain, missing, counted } once loaded
+    const paint = () => {
+      input.style.width = `${Math.max(1, input.value.length) + 0.3}ch`;
+      if (!year) return;
+      if (!year.counted) { sum.textContent = "—"; gainEl.textContent = "—"; }
+      else {
+        const [e, c] = fmtEur(Math.max(0, year.gain) * (pct / 100)).slice(1).split(".");
+        sum.innerHTML = `<small>€</small>${e}<small>.${c}</small>`;
+        gainEl.textContent = fmtEurSigned(year.gain);
+        gainEl.className = dir(year.gain);
+      }
+      const one = year.missing === 1;
+      note.textContent = [
+        year.counted && year.gain <= 0 ? "No gain so far this year, so nothing to donate." : "",
+        year.missing ? `${year.missing} position${one ? "" : "s"} left out: a price is missing, now or at the start of the year.` : "",
+      ].filter(Boolean).join(" ");
+      note.hidden = !note.textContent;
+    };
+    const read = () => { const v = donation.parse(input.value); return /^\s*\d*[.,]?\d*\s*$/.test(input.value) && v >= 0 && v <= 100 ? v : null; };
+    input.addEventListener("focus", () => input.select());
+    input.addEventListener("input", () => {
+      const v = read();
+      input.closest(".pill").setAttribute("aria-invalid", String(v == null && input.value.trim() !== ""));
+      if (v != null) pct = v;
+      paint();
+    });
+    input.addEventListener("keydown", (e) => { if (e.key === "Enter") input.blur(); });
+    input.addEventListener("blur", () => {
+      input.value = String(pct); // an empty or impossible entry falls back to the last good one
+      input.closest(".pill").removeAttribute("aria-invalid");
+      paint();
+      // a moment later, so the tap that left the field still lands on what you tapped
+      setTimeout(() => { if (document.activeElement !== input) donation.save(pct); }, 300);
+    });
+    paint();
+    donation.gain().then((g) => { if (g && cardEl.isConnected) { year = g; paint(); } }).catch((e) => {
+      console.warn("This year's gain failed", e);
+      year = { gain: 0, missing: 0, counted: 0 }; paint();
+    });
+  }
+
   // Keep only what fits, measured: shrink the name first, then drop it; drop the value before
   // the %; the Others tile shortens to "Others"; nothing ends in "…" unless most of the name shows.
   function fitTile(tile) {
@@ -445,6 +503,7 @@ export function renderOverview2(body, ctx) {
   loadChanges();
   layout();
   if (mapAll.length && monthChanges) months();
+  donate();
   // labels are measured: measure again once the web fonts have loaded (they're wider than the fallback)
   document.fonts?.ready?.then(() => { if (host.isConnected) layout(); });
   watchRows(body);

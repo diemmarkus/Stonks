@@ -1,6 +1,6 @@
 // Firestore access for holdings.
 //   users/{uid}/holdings/{id}  → { isin, name, type, quantity, buyPrice (EUR), buyDate, currency, createdAt, updatedAt }
-import { getDb } from "./firebase.js?v=203";
+import { getDb } from "./firebase.js?v=204";
 
 export async function watchHoldings(uid, callback, onError) {
   const { db, collection, onSnapshot } = await getDb();
@@ -59,7 +59,7 @@ async function setPositionField(uid, key, field, value) {
 export const setName = (uid, key, name) => setPositionField(uid, key, "name", name);
 export const setVenue = (uid, key, venue) => setPositionField(uid, key, "venue", venue);
 
-// Your app settings: users/{uid}/settings/app → { costMethod: "average" | "fifo" }
+// Your app settings: users/{uid}/settings/app → { costMethod: "average" | "fifo", donationPct: 0 … 100 }
 export async function watchSettings(uid, callback) {
   const { db, doc, onSnapshot } = await getDb();
   return onSnapshot(doc(db, "users", uid, "settings", "app"), (snap) => callback(snap.data() || {}),
