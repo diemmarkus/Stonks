@@ -1,9 +1,9 @@
 // Our own price chart: history from onvista (stocks, ETFs, certificates) or CoinGecko (crypto),
 // drawn as an SVG area chart with range buttons and a touch/mouse crosshair.
 // Both APIs allow browser requests, so no third-party widget, logo or consent prompt is needed.
-import { CRYPTO, isCryptoCode } from "./crypto.js?v=204";
-import { ovFetch } from "./onvista.js?v=204";
-import { lsAvailable, lsRange } from "./ls.js?v=204";
+import { CRYPTO, isCryptoCode } from "./crypto.js?v=205";
+import { ovFetch } from "./onvista.js?v=205";
+import { lsAvailable, lsRange } from "./ls.js?v=205";
 
 const OV = "https://api.onvista.de/api/v1";
 const RANGES = {
@@ -135,15 +135,42 @@ async function readStored(key) {
 async function writeStored(key, pts) {
   try { if (typeof caches !== "undefined" && pts.length) await (await caches.open(HIST_STORE)).put(storeUrl(key), new Response(JSON.stringify({ at: Date.now(), pts }), { headers: { "content-type": "application/json" } })); } catch {}
 }
+// Crypto: CoinGecko's free access allows few requests a minute, so one month of hourly prices also
+// serves 1W, and one year of daily prices also serves 6M.
+const CG_FROM = { "1W": "1M", "6M": "1Y" };
+// the end of a longer series: `back` as in RANGES, counted from its last point
+function tail(pts, back) {
+  if (!pts.length) return pts;
+  const d = new Date(pts[pts.length - 1].t);
+  if (back.days) d.setDate(d.getDate() - back.days);
+  if (back.months) d.setMonth(d.getMonth() - back.months);
+  return pts.filter((p) => p.t >= d.getTime());
+}
+// One CoinGecko history request; when it's refused (429, or no answer: refusals can come without
+// CORS headers), tried again after each of `waits` (ms, plus a little chance so coins don't retry in step).
+async function cgHistory(cg, days, waits) {
+  for (let i = 0; ; i++) {
+    let r = null, err;
+    try { r = await fetch(`https://api.coingecko.com/api/v3/coins/${cg}/market_chart?vs_currency=eur&days=${days}`); } catch (e) { err = e; }
+    if (r?.ok) return ((await r.json()).prices || []).map(([t, v]) => ({ t, v }));
+    const again = r ? r.status === 429 || r.status >= 500 : navigator.onLine !== false;
+    if (!again || i >= waits.length) throw err || new Error(`CoinGecko HTTP ${r.status}`);
+    await new Promise((done) => setTimeout(done, waits[i] * (1 + Math.random() * 0.3)));
+  }
+}
 function history(src, range, background = false) {
+  if (src.kind === "crypto" && CG_FROM[range]) return history(src, CG_FROM[range], background).then((pts) => tail(pts, RANGES[range].back));
   const key = `${src.kind === "ls" ? "ls2" : src.kind}|${src.id || src.cg || src.isin}|${src.notation || ""}|${range}`;
   if (histCache.has(key)) return Promise.resolve(histCache.get(key));
   if (!histPending.has(key)) {
+    let retryNext = false;
     histPending.set(key, (async () => {
       const stored = await readStored(key);
       if (stored?.pts?.length && Date.now() - stored.at < (HIST_TTL[range] ?? 6 * 3600e3)) return stored.pts;
       try {
-        const pts = await historyFetch(src, range, background);
+        // crypto: be patient only when there's nothing else to show (1D has the hourly prices)
+        const waits = stored?.pts?.length || range === "1D" ? [3e3] : [3e3, 8e3, 20e3];
+        const pts = await historyFetch(src, range, background, waits);
         writeStored(key, pts);
         return pts;
       } catch (e) {
@@ -151,14 +178,23 @@ function history(src, range, background = false) {
         if (src.isin && src.kind !== "ls" && lsAvailable()) {
           try { const pts = await historyFetch({ kind: "ls", isin: src.isin }, range, background); if (pts.length) { writeStored(key, pts); return pts; } } catch {}
         }
+        if (src.kind === "crypto") {
+          // CoinGecko refused: the last day of the hourly prices, else the last copy. Not kept for the
+          // session, so the next time you open the chart it asks again.
+          retryNext = true;
+          if (range === "1D") {
+            const day = tail(await history(src, "1M", background).catch(() => []), { days: 1 });
+            if (day.length >= 2 && Date.now() - day[day.length - 1].t < 3 * 3600e3) return day;
+          }
+        }
         if (stored?.pts?.length) return stored.pts;
         throw e;
       }
-    })().then((pts) => { histCache.set(key, pts); return pts; }).finally(() => histPending.delete(key)));
+    })().then((pts) => { if (!retryNext) histCache.set(key, pts); return pts; }).finally(() => histPending.delete(key)));
   }
   return histPending.get(key);
 }
-async function historyFetch(src, range, background) {
+async function historyFetch(src, range, background, waits = []) {
   const R = RANGES[range];
   let pts = [];
   if (src.kind === "ls") {
@@ -166,9 +202,7 @@ async function historyFetch(src, range, background) {
     pts = await lsRange(src.isin, range, new Date(`${startDate(R.back)}T00:00:00`).getTime());
   } else if (src.kind === "crypto") {
     if (!R.cg) throw new Error("range not available");
-    const r = await fetch(`https://api.coingecko.com/api/v3/coins/${src.cg}/market_chart?vs_currency=eur&days=${R.cg}`);
-    if (!r.ok) throw new Error(`CoinGecko HTTP ${r.status}`);
-    pts = ((await r.json()).prices || []).map(([t, v]) => ({ t, v }));
+    pts = await cgHistory(src.cg, R.cg, waits);
   } else {
     const p = new URLSearchParams({ chartType: "PRICE", interval: R.ov, startDate: startDate(R.back), endDate: iso(new Date(Date.now() + 864e5)), withEarnings: "false" });
     if (src.notation) p.set("idNotation", src.notation);
