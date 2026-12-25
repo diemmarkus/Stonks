@@ -1,9 +1,9 @@
 // Our own price chart: history from onvista (stocks, ETFs, certificates) or CoinGecko (crypto),
 // drawn as an SVG area chart with range buttons and a touch/mouse crosshair.
 // Both APIs allow browser requests, so no third-party widget, logo or consent prompt is needed.
-import { CRYPTO, isCryptoCode } from "./crypto.js?v=205";
-import { ovFetch } from "./onvista.js?v=205";
-import { lsAvailable, lsRange } from "./ls.js?v=205";
+import { CRYPTO, isCryptoCode } from "./crypto.js?v=206";
+import { ovFetch } from "./onvista.js?v=206";
+import { lsAvailable, lsRange } from "./ls.js?v=206";
 
 const OV = "https://api.onvista.de/api/v1";
 const RANGES = {
@@ -503,7 +503,10 @@ function drawCandles(plot, pts, range, currency, opts = {}) {
 function draw(plot, pts, range, currency, opts = {}) {
   // a single security's price, as candlesticks when the setting asks for them at this range
   // (the portfolio chart stays a line)
-  if (opts.candles && candlesFor(range) && pts.length >= 2) return drawCandles(plot, pts, range, currency, opts);
+  // 1D from hourly prices (crypto when CoinGecko refuses the finer ones) has one price per candle,
+  // which would only draw dashes: a line then
+  const dashes = range === "1D" && pts.every((p) => p.o == null) && toCandles(pts, range).length > pts.length / 1.5;
+  if (opts.candles && candlesFor(range) && !dashes && pts.length >= 2) return drawCandles(plot, pts, range, currency, opts);
   const ref = opts.ref || null; // e.g. invested amount, drawn dashed
   const W = plot.clientWidth || 320, H = plot.clientHeight || 220;
   // --chart-inset (CSS): the line runs edge to edge, while labels keep this margin
