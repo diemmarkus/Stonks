@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2026-12-30T21:06:23.980Z",
+  "updatedAt": "2026-12-30T22:42:51.691Z",
   "marketTime": "2026-12-30T21:00:00.000Z",
   "source": "Finnhub",
   "sample": false,
@@ -15,9 +15,9 @@
       {
         "symbol": "TSLA",
         "name": "Tesla",
-        "price": 387.4,
-        "change": 3.16,
-        "changePct": 0.82
+        "price": 387.54,
+        "change": 3.3,
+        "changePct": 0.86
       },
       {
         "symbol": "SAP",
@@ -65,22 +65,22 @@
       {
         "symbol": "SLV",
         "name": "iShares Silver Trust",
-        "price": 36.41,
-        "change": -0.67,
-        "changePct": -1.81
-      },
-      {
-        "symbol": "IWM",
-        "name": "iShares Russell 2000",
-        "price": 262.43,
-        "change": -4.15,
-        "changePct": -1.56
+        "price": 36.42,
+        "change": -0.66,
+        "changePct": -1.78
       },
       {
         "symbol": "SMH",
         "name": "VanEck Semiconductor",
         "price": 437.14,
         "change": -6.89,
+        "changePct": -1.55
+      },
+      {
+        "symbol": "IWM",
+        "name": "iShares Russell 2000",
+        "price": 262.45,
+        "change": -4.13,
         "changePct": -1.55
       }
     ]
@@ -186,9 +186,9 @@
       "symbol": "TSLA",
       "name": "Tesla",
       "kind": "stock",
-      "price": 387.4,
-      "change": 3.16,
-      "changePct": 0.82,
+      "price": 387.54,
+      "change": 3.3,
+      "changePct": 0.86,
       "perf": {
         "1W": -1.27,
         "1M": -3.61,
@@ -402,9 +402,9 @@
       "symbol": "NFLX",
       "name": "Netflix",
       "kind": "stock",
-      "price": 62.22,
-      "change": -0.81,
-      "changePct": -1.29,
+      "price": 62.28,
+      "change": -0.75,
+      "changePct": -1.19,
       "perf": {
         "1W": -2.15,
         "1M": 5.05,
@@ -642,9 +642,9 @@
       "symbol": "SPY",
       "name": "SPDR S&P 500",
       "kind": "etf",
-      "price": 729.74,
-      "change": -6.53,
-      "changePct": -0.89,
+      "price": 729.61,
+      "change": -6.66,
+      "changePct": -0.9,
       "perf": {
         "1W": 1.06,
         "1M": 3.25,
@@ -657,9 +657,9 @@
       "symbol": "VOO",
       "name": "Vanguard S&P 500",
       "kind": "etf",
-      "price": 671,
-      "change": -5.87,
-      "changePct": -0.87,
+      "price": 670.86,
+      "change": -6.01,
+      "changePct": -0.89,
       "perf": {
         "1W": 1.06,
         "1M": 3.3,
@@ -716,9 +716,9 @@
       "symbol": "IWM",
       "name": "iShares Russell 2000",
       "kind": "etf",
-      "price": 262.43,
-      "change": -4.15,
-      "changePct": -1.56,
+      "price": 262.45,
+      "change": -4.13,
+      "changePct": -1.55,
       "perf": {
         "1W": 0.73,
         "1M": -0.01,
@@ -731,8 +731,8 @@
       "symbol": "DIA",
       "name": "SPDR Dow Jones Industrial",
       "kind": "etf",
-      "price": 498.82,
-      "change": -4.98,
+      "price": 498.8,
+      "change": -5,
       "changePct": -0.99,
       "perf": {
         "1W": 1.44,
@@ -821,9 +821,9 @@
       "symbol": "GLD",
       "name": "SPDR Gold Shares",
       "kind": "etf",
-      "price": 322.25,
-      "change": -1.99,
-      "changePct": -0.61,
+      "price": 322.23,
+      "change": -2.01,
+      "changePct": -0.62,
       "perf": {
         "1W": -2.03,
         "1M": -0.33,
@@ -836,9 +836,9 @@
       "symbol": "SLV",
       "name": "iShares Silver Trust",
       "kind": "etf",
-      "price": 36.41,
-      "change": -0.67,
-      "changePct": -1.81,
+      "price": 36.42,
+      "change": -0.66,
+      "changePct": -1.78,
       "perf": {
         "1W": -2.38,
         "1M": -2.95,
