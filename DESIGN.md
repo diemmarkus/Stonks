@@ -150,6 +150,9 @@ in big totals (`€28,413.15`).
   Sammelabrechnung; several files at once), read in the browser with the self-hosted pdf.js in
   `js/vendor/pdfjs`. On Android the installed app is a share target: sharing a PDF to "Stonks" opens
   the same list (via `sw.js`, which caches nothing else). Trades already in stonks are greyed out.
+- **Loading a chart**: never wait for everything. The copy on this device shows at once, dimmed
+  (`.is-loading`), and the current one replaces it; the portfolio chart also draws what has arrived
+  every 2 s, with "N positions still loading" in the credit line. No redraw while a finger is on it.
 - **Error states**: when something fails to load (e.g. a chart's price history), show the sad money
   bag (`img/bag-sad.svg`, 96 px, gently swaying; still with reduced motion) above a short `--ink-3` line.
   Empty states ("No history for this range") stay plain text.

@@ -51,13 +51,31 @@ const json = (body, cors, ttl = 60) =>
   new Response(JSON.stringify(body), { headers: { "content-type": "application/json", "Cache-Control": `public, max-age=${ttl}`, ...cors } });
 
 // a day in Vienna time ("YYYY-MM-DD"), the exchange's day
-const viennaDay = (ms) => new Date(ms).toLocaleDateString("sv-SE", { timeZone: "Europe/Vienna" });
+const dayFormat = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Vienna" });
+const viennaDay = (ms) => dayFormat.format(ms);
 
 // minute prices → last price of every 15 minutes
 function thin15(data) {
   const out = new Map();
   for (const [t, v] of data) if (v > 0) out.set(Math.floor(t / STEP) * STEP, [t, v]);
   return [...out.values()].sort((a, b) => a[0] - b[0]);
+}
+
+// The last 32 days of an instrument in one record ("recent:<id>"), so a 1W or 1M chart costs one
+// storage read instead of one per day. Built from the single days when it's missing, extended each night.
+const RECENT_DAYS = 32, RECENT_TTL = 40 * 86400;
+const tidy = (pts) => {
+  const since = viennaDay(Date.now() - RECENT_DAYS * 86400e3);
+  return [...new Map(pts.map((p) => [p[0], p])).values()].filter((p) => viennaDay(p[0]) >= since).sort((a, b) => a[0] - b[0]);
+};
+async function recentDays(env, id, ctx) {
+  const kept = await env.INTRADAY.get(`recent:${id}`, "json");
+  if (Array.isArray(kept)) return kept;
+  const since = viennaDay(Date.now() - RECENT_DAYS * 86400e3);
+  const keys = (await env.INTRADAY.list({ prefix: `day:${id}:` })).keys.map((k) => k.name).filter((k) => k.slice(-10) >= since);
+  const pts = tidy((await Promise.all(keys.map((k) => env.INTRADAY.get(k, "json")))).filter(Array.isArray).flat());
+  if (pts.length) ctx.waitUntil(env.INTRADAY.put(`recent:${id}`, JSON.stringify(pts), { expirationTtl: RECENT_TTL }).catch(() => {}));
+  return pts;
 }
 
 async function saveToday(env) {
@@ -77,6 +95,8 @@ async function saveToday(env) {
       const pts = thin15(data);
       if (!pts.length) continue;
       await env.INTRADAY.put(`day:${id}:${viennaDay(pts[pts.length - 1][0])}`, JSON.stringify(pts), { expirationTtl: DAY_TTL });
+      const kept = await env.INTRADAY.get(`recent:${id}`, "json");
+      if (Array.isArray(kept)) await env.INTRADAY.put(`recent:${id}`, JSON.stringify(tidy([...kept, ...pts])), { expirationTtl: RECENT_TTL });
     } catch {}
   }
 }
@@ -108,9 +128,7 @@ export default {
       if (!id || !env.INTRADAY) return json({ data: [] }, cors);
       const days = Math.min(31, Math.max(1, Number(url.searchParams.get("days")) || 7));
       const since = viennaDay(Date.now() - days * 86400e3);
-      const keys = (await env.INTRADAY.list({ prefix: `day:${id}:` })).keys.map((k) => k.name).filter((k) => k.slice(-10) >= since);
-      const parts = await Promise.all(keys.map((k) => env.INTRADAY.get(k, "json")));
-      return json({ data: parts.filter(Array.isArray).flat().sort((a, b) => a[0] - b[0]) }, cors, 600);
+      return json({ data: (await recentDays(env, id, ctx)).filter((p) => viennaDay(p[0]) >= since) }, cors, 600);
     }
 
     // only the two calls stonks makes: instrument search and chart data
@@ -123,8 +141,12 @@ export default {
     const cache = caches.default, key = new Request(target);
     let res = await cache.match(key);
     if (!res) {
-      const up = await fetch(target, { headers: UA });
+      // caches.default does nothing on *.workers.dev addresses, so the hourly answers are also kept by
+      // Cloudflare's fetch cache (only good ones: an error is never kept)
+      const keep = ttl === 3600 ? { cf: { cacheEverything: true, cacheTtlByStatus: { "200-299": ttl, "300-599": 0 } } } : {};
+      const up = await fetch(target, { headers: UA, ...keep });
       res = new Response(up.body, up);
+      res.headers.delete("Set-Cookie"); // an answer with a cookie is never cached
       res.headers.set("Cache-Control", `public, max-age=${ttl}`);
       if (up.ok) ctx.waitUntil(cache.put(key, res.clone()));
     }

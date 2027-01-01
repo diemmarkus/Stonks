@@ -2,8 +2,8 @@
 // L&S doesn't allow browser requests,
 // so they go through stonks' own relay (worker/ls-proxy.js, address in proxy-config.js). EUR prices
 // from the L&S exchange, which trades like gettex (early morning to late evening).
-import * as fb from "./firebase.js?v=206";
-import { LS_PROXY } from "./proxy-config.js?v=206";
+import * as fb from "./firebase.js?v=207";
+import { LS_PROXY } from "./proxy-config.js?v=207";
 
 export const lsAvailable = () => Boolean(LS_PROXY);
 const IDS_KEY = "stonks-ls-ids-v1"; // ISIN → L&S instrument id, so the search runs once per security
@@ -36,7 +36,8 @@ const series = (d, name) => ((d?.series?.[name]?.data) || []).filter((p) => Arra
 async function lsDays(id, days) {
   try { return ((await get(`days?instrumentId=${id}&days=${days}`)).data || []).map(([t, v]) => ({ t, v })); } catch { return []; }
 }
-const viennaDay = (ms) => new Date(ms).toLocaleDateString("sv-SE", { timeZone: "Europe/Vienna" });
+const dayFormat = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Vienna" }); // one for all: making one per point is slow
+const viennaDay = (ms) => dayFormat.format(ms);
 
 // L&S also trades at weekends, but hardly anything moves: Saturday and Sunday would only add flat
 // stretches to a chart, so ranges longer than a day leave them out (the latest price is still added
@@ -47,6 +48,18 @@ const weekdays = (pts) => pts.filter((p) => !/^(Sat|Sun)/.test(dayName.format(p.
 // last price per step (ms)
 const thin = (pts, step) => { const m = new Map(); for (const p of pts) m.set(Math.floor(p.t / step), p); return [...m.values()]; };
 
+// One request for everyone who asks at the same time, and for a short while after: 1W, 1M, the longer
+// ranges, month by month and the yearly cards all need the same daily closes.
+const shared = new Map(); // path → { at, run }
+function getShared(path, ms) {
+  const hit = shared.get(path);
+  if (hit && Date.now() - hit.at < ms) return hit.run;
+  const run = get(path);
+  shared.set(path, { at: Date.now(), run });
+  run.catch(() => { if (shared.get(path)?.run === run) shared.delete(path); });
+  return run;
+}
+
 // A chart range from L&S. 1D = today by the minute (the last collected day before trading starts).
 // 1W and 1M = every day the relay collected by the quarter hour (1M: every two hours), the other days by
 // their close; the chart gives each day the same width, so the two mix without squeezing.
@@ -54,7 +67,7 @@ const thin = (pts, step) => { const m = new Map(); for (const p of pts) m.set(Ma
 export async function lsRange(isin, range, from) {
   const ins = await lsInstrument(isin);
   if (!ins) throw new Error(`${isin} not at L&S`);
-  const chart = (s) => get(`instrument/chart/dataForInstrument?instrumentId=${ins.id}&marketId=1&quotetype=mid&series=${s}&type=${s === "intraday" ? "mini" : "full"}&localeId=2`);
+  const chart = (s) => getShared(`instrument/chart/dataForInstrument?instrumentId=${ins.id}&marketId=1&quotetype=mid&series=${s}&type=${s === "intraday" ? "mini" : "full"}&localeId=2`, s === "intraday" ? 60e3 : 10 * 60e3);
   if (range === "1D") {
     const today = series(await chart("intraday"), "intraday");
     if (today.length >= 2) return today;
@@ -62,9 +75,10 @@ export async function lsRange(isin, range, from) {
     const day = last.length ? viennaDay(last[last.length - 1].t) : null;
     return day ? last.filter((p) => viennaDay(p.t) === day) : today;
   }
-  const daily = weekdays(series(await chart("history"), "history").filter((p) => p.t >= from));
-  if (range !== "1W" && range !== "1M") return daily;
-  const [days, today] = await Promise.all([
+  const closes = chart("history").then((x) => weekdays(series(x, "history").filter((p) => p.t >= from)));
+  if (range !== "1W" && range !== "1M") return closes;
+  const [daily, days, today] = await Promise.all([ // all at once, not one after the other
+    closes,
     lsDays(ins.id, range === "1W" ? 8 : 32).catch(() => []),
     chart("intraday").then((x) => series(x, "intraday")).catch(() => []),
   ]);

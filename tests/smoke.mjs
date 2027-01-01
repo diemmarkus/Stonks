@@ -223,6 +223,78 @@ if (await demo.isVisible()) {
   ok("demo button is on the start page", false);
 }
 
+/* ---------- 3. charts don't wait for the slowest position ---------- */
+// A pretend price relay (made-up prices, 300 ms per answer) and a CoinGecko that refuses: the portfolio
+// chart must draw without the coin within seconds, and at once from the device copy on the next visit.
+{
+  const DEMO = { AT0000743059: 47936, IE00B4L5Y983: 44039, IE00BK5BQT80: 1045625, US0378331005: 41780, US5949181045: 42026, US67066G1040: 43763, US88160R1014: 41933 };
+  const HTTPS = BASE.replace("http:", "https:"); // Cache Storage (the device copies) needs a secure page
+  const ctx = await browser.newContext({ serviceWorkers: "block", viewport: { width: 390, height: 844 } });
+  const p = await ctx.newPage();
+  p.on("pageerror", (e) => errors.push(e.message));
+  let delay = 300, asked = [];
+  await p.route("**/*", async (route) => {
+    const url = new URL(route.request().url());
+    if (url.host === "stonks.test") {
+      const file = path.join(ROOT, decodeURIComponent(url.pathname).replace(/^\//, "") || "index.html");
+      return existsSync(file) ? route.fulfill({ path: file }) : route.fulfill({ status: 404, body: "" });
+    }
+    const json = async (body, status = 200) => { await new Promise((r) => setTimeout(r, delay)); await route.fulfill({ status, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify(body) }).catch(() => {}); };
+    if (url.host === "api.coingecko.com") return json({}, 429);
+    if (!url.host.endsWith("workers.dev")) return route.abort();
+    asked.push(url.pathname + url.search);
+    const now = Date.now(), DAY = 864e5, q = url.searchParams;
+    if (url.pathname.endsWith("search/main")) return json([{ isin: q.get("q"), id: DEMO[q.get("q")], displayname: "X", categorySymbol: "STK" }]);
+    if (url.pathname.endsWith("/days")) return json({ data: Array.from({ length: 500 }, (_, i) => [now - (500 - i) * 36e5, 100 + (i % 9)]) });
+    const series = {};
+    if (q.get("series").includes("history")) series.history = { data: Array.from({ length: 2000 }, (_, i) => [now - (2000 - i) * DAY, 90 + (i % 20)]) };
+    if (q.get("series").includes("intraday")) series.intraday = { data: Array.from({ length: 60 }, (_, i) => [now - (60 - i) * 6e4, 100 + (i % 3)]) };
+    return json({ series, info: { plotlines: [{ id: "previousDay", value: 99 }] } });
+  });
+  const open = async () => {
+    await p.goto(`${HTTPS}#/`);
+    await p.locator("#cta-demo").click();
+    await p.locator("#hero-num").waitFor();
+    await p.waitForTimeout(1500);
+    const t = Date.now();
+    await p.locator("#hero-num").click();
+    await p.locator(".inline--total svg").first().waitFor({ timeout: 45000 }).catch(() => {});
+    return Date.now() - t;
+  };
+  const cold = await open();
+  ok("charts: portfolio chart doesn't wait for a refused coin", cold < 5000, `${cold} ms`);
+  ok("charts: it says what's still loading", ((await p.locator(".inline--total .pchart__credit").textContent()) || "").includes("still loading"));
+  await p.locator('.inline--total [data-range="1Y"]').click();
+  await p.waitForTimeout(3500);
+  asked = [];
+  await p.locator('.inline--total [data-range="5Y"]').click();
+  await p.waitForTimeout(3000);
+  ok("charts: long ranges share one history", !asked.some((u) => u.includes("history")), asked.join(" "));
+  // an old device copy shows at once, also when the relay is slow
+  await p.evaluate(async () => {
+    const c = await caches.open("stonks-history");
+    for (const k of await c.keys()) { const b = await (await c.match(k)).json(); b.at = 0; await c.put(k, new Response(JSON.stringify(b))); }
+  }).catch(() => {});
+  const copies = await p.evaluate(async () => (typeof caches === "undefined" ? 0 : (await (await caches.open("stonks-history")).keys()).length));
+  delay = 4000;
+  await p.evaluate(() => localStorage.setItem("stonks-chart-range", "1Y"));
+  ok("charts: prices are kept on the device", copies > 0);
+  {
+    await p.goto(`${HTTPS}#/`);
+    await p.reload();
+    const again = await p.evaluate(async () => {
+      const { mountPriceChart } = await import("./js/chart.js?fresh");
+      const host = document.createElement("div"); document.body.append(host);
+      const t = performance.now();
+      mountPriceChart(host, { id: "US0378331005" });
+      while (!host.querySelector("svg") && performance.now() - t < 20000) await new Promise((r) => setTimeout(r, 20));
+      return { ms: performance.now() - t, dim: Boolean(host.querySelector(".is-loading")) };
+    });
+    ok("charts: an old copy on the device shows at once, dimmed", again.ms < 1000 && again.dim, JSON.stringify(again));
+  }
+  await ctx.close();
+}
+
 ok("no script errors", errors.length === 0, errors.join(" | "));
 await browser.close();
 

@@ -1,9 +1,9 @@
 // Our own price chart: history from onvista (stocks, ETFs, certificates) or CoinGecko (crypto),
 // drawn as an SVG area chart with range buttons and a touch/mouse crosshair.
 // Both APIs allow browser requests, so no third-party widget, logo or consent prompt is needed.
-import { CRYPTO, isCryptoCode } from "./crypto.js?v=206";
-import { ovFetch } from "./onvista.js?v=206";
-import { lsAvailable, lsRange } from "./ls.js?v=206";
+import { CRYPTO, isCryptoCode } from "./crypto.js?v=207";
+import { ovFetch } from "./onvista.js?v=207";
+import { lsAvailable, lsRange } from "./ls.js?v=207";
 
 const OV = "https://api.onvista.de/api/v1";
 const RANGES = {
@@ -158,9 +158,22 @@ async function cgHistory(cg, days, waits) {
     await new Promise((done) => setTimeout(done, waits[i] * (1 + Math.random() * 0.3)));
   }
 }
+// Lang & Schwarz sends all daily closes at once, so one copy of them serves every long range.
+const FROM_DAILY = ["6M", "1Y", "5Y", "All"];
+const cut = (pts, range) => { const from = new Date(`${startDate(RANGES[range].back)}T00:00:00`).getTime(); return thin(pts.filter((p) => p.t >= from), 1500); };
+const histKey = (src, range) => `${src.kind === "ls" ? "ls2" : src.kind}|${src.id || src.cg || src.isin}|${src.notation || ""}|${range}`;
+// What this device already has for a range, however old (null: nothing): drawn right away while
+// history() gets the current prices.
+async function peek(src, range) {
+  if (src.kind === "crypto" && CG_FROM[range]) { const pts = await peek(src, CG_FROM[range]); return pts && tail(pts, RANGES[range].back); }
+  if (src.kind === "ls" && FROM_DAILY.includes(range)) { const pts = await peek(src, "daily"); return pts && cut(pts, range); }
+  const key = histKey(src, range), pts = histCache.get(key) || (await readStored(key))?.pts;
+  return pts?.length >= 2 ? pts : null;
+}
 function history(src, range, background = false) {
+  if (src.kind === "ls" && FROM_DAILY.includes(range)) return history(src, "daily", background).then((pts) => cut(pts, range));
   if (src.kind === "crypto" && CG_FROM[range]) return history(src, CG_FROM[range], background).then((pts) => tail(pts, RANGES[range].back));
-  const key = `${src.kind === "ls" ? "ls2" : src.kind}|${src.id || src.cg || src.isin}|${src.notation || ""}|${range}`;
+  const key = histKey(src, range);
   if (histCache.has(key)) return Promise.resolve(histCache.get(key));
   if (!histPending.has(key)) {
     let retryNext = false;
@@ -195,6 +208,7 @@ function history(src, range, background = false) {
   return histPending.get(key);
 }
 async function historyFetch(src, range, background, waits = []) {
+  if (range === "daily") return clean(await lsRange(src.isin, "All", 0)); // Lang & Schwarz only; see FROM_DAILY
   const R = RANGES[range];
   let pts = [];
   if (src.kind === "ls") {
@@ -592,7 +606,9 @@ function draw(plot, pts, range, currency, opts = {}) {
 }
 
 /* ---------- public ---------- */
-// Range buttons + loading/error states; `loader(range)` returns { pts, currency, credit, opts }.
+// Range buttons + loading/error states; `loader(range, early)` returns { pts, currency, credit, opts }.
+// It may call early() with the same shape to show something (e.g. the copy on this device) while it
+// gets the rest; the chart stays dimmed until the final one.
 function mountRanged(host, ranges, loader) {
   let range = "1M";
   try { const saved = localStorage.getItem(RANGE_KEY) === "Max" ? "All" : localStorage.getItem(RANGE_KEY); if (ranges.includes(saved)) range = saved; } catch {}
@@ -608,6 +624,11 @@ function mountRanged(host, ranges, loader) {
     </div>`;
   const plot = host.querySelector(".pchart__plot");
   let token = 0;
+  // a redraw waits until you lift your finger, so it doesn't pull the chart away while you scrub
+  let held = null, touching = false;
+  plot.addEventListener("pointerdown", () => { touching = true; }, true);
+  for (const ev of ["pointerup", "pointercancel"]) plot.addEventListener(ev, () => { touching = false; setTimeout(() => { const f = held; held = null; f?.(); }); });
+  const whenFree = (f) => { if (touching && plot.querySelector("svg")) held = f; else { held = null; f(); } };
 
   const load = async () => {
     const mine = ++token;
@@ -615,12 +636,20 @@ function mountRanged(host, ranges, loader) {
     if (!plot.querySelector("svg")) plot.innerHTML = `<p class="pchart__msg">Loading chart…</p>`;
     else plot.classList.add("is-loading");
     try {
-      const r = await loader(range);
+      const show = (r) => {
+        if (mine !== token) return;
+        host.querySelector(".pchart__credit").textContent = r.credit || "";
+        draw(plot, r.pts, range, r.currency, r.opts);
+      };
+      const r = await loader(range, (sketch) => {
+        if (mine !== token || !(sketch.pts?.length >= 2)) return;
+        plot.classList.add("is-loading");
+        whenFree(() => show(sketch));
+      });
       if (mine !== token) return;
       plot.classList.remove("is-loading");
-      host.querySelector(".pchart__credit").textContent = r.credit || "";
-      if (!r.pts || r.pts.length < 2) { plot.innerHTML = `<p class="pchart__msg">No history for this range.</p>`; return; }
-      draw(plot, r.pts, range, r.currency, r.opts);
+      if (!r.pts || r.pts.length < 2) { plot.innerHTML = `<p class="pchart__msg">No history for this range.</p>`; host.querySelector(".pchart__credit").textContent = r.credit || ""; return; }
+      whenFree(() => show(r));
     } catch (e) {
       if (mine !== token) return;
       console.warn("Chart failed", e);
@@ -657,10 +686,15 @@ function withLive(pts, live, range, key = "v") {
 
 export function mountPriceChart(host, { id, currency = "EUR", venue, hint, known, credit = true, live = null, trades = [], costSteps = [] }) {
   const ranges = Object.keys(RANGES).filter((r) => !isCryptoCode(id) || RANGES[r].cg);
-  mountRanged(host, ranges, async (range) => {
+  mountRanged(host, ranges, async (range, early) => {
     const src = await resolve(id, currency, venue, hint, known);
-    const pts = withLive(await history(src, range), live, range);
-    return { pts, currency: src.currency || currency, credit: credit ? `Price data: ${src.credit}${venue ? ` · ${venue}` : ""}` : "", opts: { candles: true, trades, costSteps } };
+    const result = (pts) => ({ pts: withLive(pts, live, range), currency: src.currency || currency, credit: credit ? `Price data: ${src.credit}${venue ? ` · ${venue}` : ""}` : "", opts: { candles: true, trades, costSteps } });
+    let done = false;
+    const run = history(src, range).finally(() => { done = true; });
+    run.catch(() => {});
+    const copy = await peek(src, range);
+    if (copy && !done) early(result(copy));
+    return result(await run);
   });
 }
 
@@ -670,66 +704,91 @@ export function mountPriceChart(host, { id, currency = "EUR", venue, hint, known
 // trades: every buy and sale ({ date, side, qty, price in EUR, name }), marked on the chart
 export function mountPortfolioChart(host, { positions, vsInvested = true, trades = [], live = null }) {
   const fmt = (v) => fmtMoney(v, "EUR");
-  mountRanged(host, Object.keys(RANGES), async (range) => {
-    const loaded = await Promise.allSettled(positions.map(async (p) => {
-      if (isCryptoCode(p.id) && !RANGES[range].cg) {
-        // CoinGecko's free history covers one year: use the 1Y series and keep its first price before that
+  mountRanged(host, Object.keys(RANGES), async (range, early) => {
+    const slots = positions.map(() => null); // each position's prices so far: { p, pts }
+    let settled = 0, soon;
+    const whole = () => { if (slots.every((x) => x?.pts.length)) soon ??= setTimeout(() => sketch(positions.length), 30); }; // a copy of everything: draw it
+    const work = Promise.all(positions.map(async (p, i) => {
+      // CoinGecko's free history covers one year: 5Y and All use the 1Y series and keep its first price before that
+      const r = isCryptoCode(p.id) && !RANGES[range].cg ? "1Y" : range;
+      try {
         const src = await resolve(p.id, p.currency, p.venue, undefined, p.known);
-        return { p, pts: await history(src, "1Y") };
-      }
-      const src = await resolve(p.id, p.currency, p.venue, undefined, p.known);
-      return { p, pts: await history(src, range) };
+        const run = history(src, r);
+        run.catch(() => {});
+        const copy = await peek(src, r);
+        if (copy) { slots[i] = { p, pts: copy }; whole(); }
+        slots[i] = { p, pts: await run };
+      } catch { slots[i] = null; }
+      settled++;
+      whole();
     }));
-    const series = loaded.filter((r) => r.status === "fulfilled" && r.value.pts.length).map((r) => r.value);
-    const missing = positions.length - series.length;
-    if (!series.length) return { pts: [] };
-
-    // time grid: all timestamps inside the range (the 1D window follows the securities, not crypto's 24h)
-    // The portfolio only exists from its first buy: long ranges (All, 5Y) start there instead of
-    // decades back. Buys without a date count from that first dated buy.
-    const dayStart = (d) => (d ? new Date(`${d}T00:00:00`).getTime() : NaN);
-    const dated = positions.flatMap((p) => p.lots.map((l) => dayStart(l.date))).filter((t) => isFinite(t));
-    const firstBuy = dated.length ? Math.min(...dated) : -Infinity;
-    const lots = series.map((s) => s.p.lots.map((l) => ({ ...l, from: isFinite(dayStart(l.date)) ? dayStart(l.date) : firstBuy })));
-
-    const firstOf = (s) => s.pts[0].t;
-    const start = range === "1D" ? Math.max(...series.filter((s) => !isCryptoCode(s.p.id)).map(firstOf).concat([-Infinity])) : firstBuy;
-    const grid = [...new Set(series.flatMap((s) => s.pts.map((q) => q.t)))].filter((t) => t >= start).sort((a, b) => a - b);
-    const idx = series.map(() => 0);
-    const pts = [], ref = [];
-    for (const t of grid) {
-      let value = 0, invested = 0;
-      series.forEach((s, k) => {
-        const arr = s.pts;
-        while (idx[k] + 1 < arr.length && arr[idx[k] + 1].t <= t) idx[k]++;
-        const price = (arr[idx[k]].t <= t ? arr[idx[k]].v : arr[0].v) * s.p.toEur; // before its first point: its first price
-        for (const l of lots[k]) if (l.from <= t) { value += l.qty * price; invested += l.qty * l.buyEur; }
-      });
-      if (value > 0) { pts.push({ t, v: value }); ref.push(invested); }
-    }
-    let thinned = thin(pts, 1500);
-    const keep = new Set(thinned.map((q) => q.t));
-    const refThin = pts.map((q, i) => (keep.has(q.t) ? ref[i] : null)).filter((v) => v != null);
-    // your portfolio right now as the last point (the invested line carries on flat)
-    const withNow = withLive(thinned, live, range);
-    if (withNow.length > thinned.length) { thinned = withNow; refThin.push(refThin[refThin.length - 1]); }
-
-    return {
-      pts: thinned,
-      currency: "EUR",
-      credit: `Price data: onvista, CoinGecko${missing ? ` · ${missing} position${missing === 1 ? "" : "s"} without history left out` : ""}`,
-      opts: {
-        ref: refThin,
-        trades, tradeCurrency: "EUR",
-        rest: vsInvested
-          ? ({ change, pct, sign }) => `<b class="${change >= 0 ? "up" : "down"}">${sign}${fmt(Math.abs(change)).replace(/^-/, "")}</b> <span class="${change >= 0 ? "up" : "down"}">${sign}${Math.abs(pct).toFixed(2)}%</span>`
-          : () => "",
-        hover: (q, i, when) => {
-          const inv = refThin[i], g = q.v - inv;
-          return `<b>${fmt(q.v)}</b> <span class="${g >= 0 ? "up" : "down"}">${g >= 0 ? "+" : "−"}${fmt(Math.abs(g))}</span> <span>${when}</span>`;
-        },
-      },
+    // Don't wait for the slowest position: what's on this device is drawn at once, and every 2 s what
+    // has arrived since. Positions still on their way are left out and counted below the chart.
+    let drawn = 0;
+    const sketch = (min) => {
+      const have = slots.filter((x) => x?.pts.length).length;
+      if (settled === positions.length || have < min || have <= drawn) return;
+      drawn = have;
+      early(build(slots, positions.length - have));
     };
+    const more = setInterval(() => sketch(1), 2000);
+    try { await work; } finally { clearTimeout(soon); clearInterval(more); }
+    return build(slots, 0);
+
+    // waiting: positions whose prices haven't arrived yet
+    function build(slots, waiting) {
+      const series = slots.filter((x) => x?.pts.length);
+      const missing = positions.length - series.length;
+      if (!series.length) return { pts: [] };
+
+      // time grid: all timestamps inside the range (the 1D window follows the securities, not crypto's 24h)
+      // The portfolio only exists from its first buy: long ranges (All, 5Y) start there instead of
+      // decades back. Buys without a date count from that first dated buy.
+      const dayStart = (d) => (d ? new Date(`${d}T00:00:00`).getTime() : NaN);
+      const dated = positions.flatMap((p) => p.lots.map((l) => dayStart(l.date))).filter((t) => isFinite(t));
+      const firstBuy = dated.length ? Math.min(...dated) : -Infinity;
+      const lots = series.map((s) => s.p.lots.map((l) => ({ ...l, from: isFinite(dayStart(l.date)) ? dayStart(l.date) : firstBuy })));
+
+      const firstOf = (s) => s.pts[0].t;
+      const start = range === "1D" ? Math.max(...series.filter((s) => !isCryptoCode(s.p.id)).map(firstOf).concat([-Infinity])) : firstBuy;
+      const grid = [...new Set(series.flatMap((s) => s.pts.map((q) => q.t)))].filter((t) => t >= start).sort((a, b) => a - b);
+      const idx = series.map(() => 0);
+      const pts = [], ref = [];
+      for (const t of grid) {
+        let value = 0, invested = 0;
+        series.forEach((s, k) => {
+          const arr = s.pts;
+          while (idx[k] + 1 < arr.length && arr[idx[k] + 1].t <= t) idx[k]++;
+          const price = (arr[idx[k]].t <= t ? arr[idx[k]].v : arr[0].v) * s.p.toEur; // before its first point: its first price
+          for (const l of lots[k]) if (l.from <= t) { value += l.qty * price; invested += l.qty * l.buyEur; }
+        });
+        if (value > 0) { pts.push({ t, v: value }); ref.push(invested); }
+      }
+      let thinned = thin(pts, 1500);
+      const keep = new Set(thinned.map((q) => q.t));
+      const refThin = pts.map((q, i) => (keep.has(q.t) ? ref[i] : null)).filter((v) => v != null);
+      // your portfolio right now as the last point (the invested line carries on flat)
+      // (not while positions are on their way: the total would jump at the end)
+      const withNow = waiting ? thinned : withLive(thinned, live, range);
+      if (withNow.length > thinned.length) { thinned = withNow; refThin.push(refThin[refThin.length - 1]); }
+
+      return {
+        pts: thinned,
+        currency: "EUR",
+        credit: `Price data: Lang & Schwarz, CoinGecko${missing ? ` · ${missing} position${missing === 1 ? "" : "s"} ${waiting ? "still loading" : "without history left out"}` : ""}`,
+        opts: {
+          ref: refThin,
+          trades, tradeCurrency: "EUR",
+          rest: vsInvested
+            ? ({ change, pct, sign }) => `<b class="${change >= 0 ? "up" : "down"}">${sign}${fmt(Math.abs(change)).replace(/^-/, "")}</b> <span class="${change >= 0 ? "up" : "down"}">${sign}${Math.abs(pct).toFixed(2)}%</span>`
+            : () => "",
+          hover: (q, i, when) => {
+            const inv = refThin[i], g = q.v - inv;
+            return `<b>${fmt(q.v)}</b> <span class="${g >= 0 ? "up" : "down"}">${g >= 0 ? "+" : "−"}${fmt(Math.abs(g))}</span> <span>${when}</span>`;
+          },
+        },
+      };
+    }
   });
 }
 
