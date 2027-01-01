@@ -61,21 +61,26 @@ function thin15(data) {
   return [...out.values()].sort((a, b) => a[0] - b[0]);
 }
 
-// The last 32 days of an instrument in one record ("recent:<id>"), so a 1W or 1M chart costs one
-// storage read instead of one per day. Built from the single days when it's missing, extended each night.
-const RECENT_DAYS = 32, RECENT_TTL = 40 * 86400;
-const tidy = (pts) => {
-  const since = viennaDay(Date.now() - RECENT_DAYS * 86400e3);
-  return [...new Map(pts.map((p) => [p[0], p])).values()].filter((p) => viennaDay(p[0]) >= since).sort((a, b) => a[0] - b[0]);
-};
+// The last 32 days of an instrument in one record ("recent2:<id>" → { at, data }), so a 1W or 1M chart
+// costs one storage read instead of one per day. Built from the single days on the first request and
+// topped up with the new days on the first request of each later day (the nightly job stays as light
+// as it was: the free plan gives it little computing time).
+const DAY = 86400e3, RECENT_DAYS = 32;
 async function recentDays(env, id, ctx) {
-  const kept = await env.INTRADAY.get(`recent:${id}`, "json");
-  if (Array.isArray(kept)) return kept;
-  const since = viennaDay(Date.now() - RECENT_DAYS * 86400e3);
-  const keys = (await env.INTRADAY.list({ prefix: `day:${id}:` })).keys.map((k) => k.name).filter((k) => k.slice(-10) >= since);
-  const pts = tidy((await Promise.all(keys.map((k) => env.INTRADAY.get(k, "json")))).filter(Array.isArray).flat());
-  if (pts.length) ctx.waitUntil(env.INTRADAY.put(`recent:${id}`, JSON.stringify(pts), { expirationTtl: RECENT_TTL }).catch(() => {}));
-  return pts;
+  const now = Date.now(), since = now - RECENT_DAYS * DAY, name = `recent2:${id}`;
+  const kept = await env.INTRADAY.get(name, "json");
+  if (kept && viennaDay(kept.at) === viennaDay(now)) return kept.data;
+  let keys;
+  if (kept && now - kept.at < 10 * DAY) {
+    // only the days since (a day's record can carry the next day's date when trading ends at midnight)
+    const days = new Set();
+    for (let t = kept.at; t < now + 2 * DAY; t += DAY / 2) days.add(viennaDay(t));
+    keys = [...days].map((d) => `day:${id}:${d}`);
+  } else keys = (await env.INTRADAY.list({ prefix: `day:${id}:` })).keys.map((k) => k.name).filter((k) => k.slice(-10) >= viennaDay(since));
+  const parts = (await Promise.all(keys.map((k) => env.INTRADAY.get(k, "json")))).filter(Array.isArray).flat();
+  const data = [...new Map([...(kept?.data || []), ...parts].map((p) => [p[0], p])).values()].filter((p) => p[0] >= since).sort((x, y) => x[0] - y[0]);
+  ctx.waitUntil(env.INTRADAY.put(name, JSON.stringify({ at: now, data }), { expirationTtl: 40 * 86400 }).catch(() => {}));
+  return data;
 }
 
 async function saveToday(env) {
@@ -95,8 +100,6 @@ async function saveToday(env) {
       const pts = thin15(data);
       if (!pts.length) continue;
       await env.INTRADAY.put(`day:${id}:${viennaDay(pts[pts.length - 1][0])}`, JSON.stringify(pts), { expirationTtl: DAY_TTL });
-      const kept = await env.INTRADAY.get(`recent:${id}`, "json");
-      if (Array.isArray(kept)) await env.INTRADAY.put(`recent:${id}`, JSON.stringify(tidy([...kept, ...pts])), { expirationTtl: RECENT_TTL });
     } catch {}
   }
 }
@@ -127,8 +130,8 @@ export default {
     if (path === "days") {
       if (!id || !env.INTRADAY) return json({ data: [] }, cors);
       const days = Math.min(31, Math.max(1, Number(url.searchParams.get("days")) || 7));
-      const since = viennaDay(Date.now() - days * 86400e3);
-      return json({ data: (await recentDays(env, id, ctx)).filter((p) => viennaDay(p[0]) >= since) }, cors, 600);
+      const since = Date.parse(viennaDay(Date.now() - days * DAY)) - 2 * 36e5; // that day's start in Vienna, or an hour before
+      return json({ data: (await recentDays(env, id, ctx)).filter((p) => p[0] >= since) }, cors, 600);
     }
 
     // only the two calls stonks makes: instrument search and chart data
